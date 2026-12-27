@@ -48,25 +48,27 @@ function spremiDatoteku(ime,b){
   }
   const a=document.createElement('a'),u=URL.createObjectURL(new Blob([b],{type:VRSTA_XLSX}));a.href=u;a.download=ime;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);return Promise.resolve(true);
 }
-const listDana=(dani,ime)=>({ime:'Po danima',stupci:[['Datum',14,'d'],['Dan',12,'t'],['Ime',22,'t'],['Gaža, vrijeme',30,'t'],['Gaža h',10,'h'],['Skladište, vrijeme',30,'t'],['Skladište h',12,'h'],['Dnevnica',18,'t'],['Zemlja',14,'t'],['Osigurani obroci',12,'i'],['Gaža €',12,'e'],['Skladište €',12,'e'],['Dnevnica €',12,'e'],['Ukupno €',13,'e'],['Opis',34,'t'],['Upozorenje',20,'t']],
-  zbroj:true,redovi:[...dani].sort((a,b)=>a.datum<b.datum?-1:a.datum>b.datum?1:ime(a).localeCompare(ime(b),'hr')).map(x=>[x.datum,DANI[izK(x.datum).getDay()],ime(x),popisT(x.g_vr).map(vrOpis).join('; '),x.g,popisT(x.s_vr).map(vrOpis).join('; '),x.s,x.dt?TRAJ[x.dt]:'',x.dt?zemlja(x.dz):'',x.dt?x.obroci||0:'',x.iznos_g,x.iznos_s,x.iznos_d,x.iznos,x.napomena,x.bez_cijene?'nedostaje cijena':''])});
+const listDana=(dani,ime)=>({ime:'Po danima',stupci:[['Datum',14,'d'],['Dan',12,'t'],['Ime',22,'t'],['Gaža, vrijeme',30,'t'],['Koja gaža',28,'t'],['Gaža h',10,'h'],['Skladište, vrijeme',30,'t'],['Skladište h',12,'h'],['Dnevnica',18,'t'],['Zemlja',14,'t'],['Osigurani obroci',12,'i'],['Gaža €',12,'e'],['Skladište €',12,'e'],['Dnevnica €',12,'e'],['Ukupno €',13,'e'],['Opis',34,'t'],['Upozorenje',20,'t']],
+  zbroj:true,redovi:[...dani].sort((a,b)=>a.datum<b.datum?-1:a.datum>b.datum?1:ime(a).localeCompare(ime(b),'hr')).map(x=>[x.datum,DANI[izK(x.datum).getDay()],ime(x),popisT(x.g_vr).map(vrOpis).join('; '),gazeDana(x),x.g,popisT(x.s_vr).map(vrOpis).join('; '),x.s,x.dt?TRAJ[x.dt]:'',x.dt?zemlja(x.dz):'',x.dt?x.obroci||0:'',x.iznos_g,x.iznos_s,x.iznos_d,x.iznos,x.napomena,x.bez_cijene?'nedostaje cijena':''])});
 const listTroskova=(l,ime,status)=>({ime:'Troškovi',zbroj:!status,stupci:[['Datum',14,'d'],['Ime',22,'t'],['Opis',44,'t'],['Iznos €',13,'e'],...(status?[['Status',18,'t']]:[])],redovi:[...l].sort((a,b)=>a.datum<b.datum?-1:1).map(t=>[t.datum,ime(t),t.opis,t.iznos,...(status?[ST[t.status]]:[])])});
 const STUPCI_ZBROJA=[['Ime',22,'t'],['Gaža h',11,'h'],['Skladište h',12,'h'],['Ukupno h',11,'h'],['Pune dnevnice',11,'i'],['Pola dnevnice',11,'i'],['Gaža €',13,'e'],['Skladište €',13,'e'],['Dnevnice €',13,'e'],['Odobreni troškovi €',13,'e'],['Zarađeno €',14,'e']];
 function redZbroja(ime,dani,tr){const u=zbroji(dani,tr),[g,s,d]=poKat({dani});return[ime,u.g,u.s,sati(u),u.puna,u.pola,g,s,d,u.t,cent([...dani,...tr])]}
 // Odabrani korisnici i razdoblje iz izvještaja.
+const listGaza=ljudi=>({ime:'Po gažama',zbroj:true,stupci:[['Gaža',32,'t'],['Datum od',14,'d'],['Datum do',14,'d'],['Ime',22,'t'],['Sati',10,'h'],['Gaža €',13,'e'],['Dnevnice €',13,'e'],['Ukupno €',14,'e']],redovi:poGazama(ljudi).flatMap(q=>q.ljudi.map(r=>[q.ime,q.g?q.g.od:'',q.g?q.g.do:'',r.ime,r.h,r.g,r.d,r.iznos]))});
 async function excelIzvjestaja(){
   const ime=x=>izv.ljudi.find(p=>p.id===x.radnik).ime;
-  const b=xlsx([{ime:'Zbroj',stupci:STUPCI_ZBROJA,zbroj:true,redovi:izv.ljudi.map(p=>redZbroja(p.ime,p.dani,p.tr))},listDana(izv.ljudi.flatMap(p=>p.dani),ime),listTroskova(izv.ljudi.flatMap(p=>p.tr),ime)]);
+  const b=xlsx([{ime:'Zbroj',stupci:STUPCI_ZBROJA,zbroj:true,redovi:izv.ljudi.map(p=>redZbroja(p.ime,p.dani,p.tr))},listGaza(izv.ljudi),listDana(izv.ljudi.flatMap(p=>p.dani),ime),listTroskova(izv.ljudi.flatMap(p=>p.tr),ime)]);
   if(await spremiDatoteku(`RMS radni sati ${izv.od} do ${izv.do}.xlsx`,b))toast('Excel je spremljen.');
 }
 // Svi podaci svih ljudi, bez lozinki i slika.
 async function sigurnosnaKopija(){
+  await ponovoGaze();
   const[iz,st,e]=[await rpc('admin_izvjestaj',{p_od:'2000-01-01',p_do:danas}),await rpc('admin_stanje'),await rpc('admin_ekipa')],tr=[],zah=[];
   for(const p of e.ljudi){const x=await rpc('profil',{p_id:p.id});tr.push(...x.svi_troskovi);zah.push(...x.zahtjevi)}
   const imena=new Map(e.ljudi.map(p=>[p.id,p.ime+(p.obrisan?' (obrisan)':'')])),ime=x=>imena.get(x.radnik)||'';
   const b=xlsx([
     {ime:'Zbroj',stupci:[...STUPCI_ZBROJA,['Isplaćeno €',14,'e'],['Stanje €',14,'e']],zbroj:true,redovi:e.ljudi.map(p=>{const s=st.ljudi.find(x=>x.id===p.id)||{isplaceno:0,stanje:0};return[...redZbroja(ime({radnik:p.id}),iz.dani.filter(x=>x.radnik===p.id),iz.troskovi.filter(x=>x.radnik===p.id)),s.isplaceno,s.stanje]})},
-    listDana(iz.dani,ime),listTroskova(tr,ime,true),
+    listGaza(e.ljudi.map(p=>({id:p.id,ime:ime({radnik:p.id}),dani:iz.dani.filter(x=>x.radnik===p.id)}))),listDana(iz.dani,ime),listTroskova(tr,ime,true),
     {ime:'Isplate',stupci:[['Datum',14,'d'],['Ime',22,'t'],['Iznos €',13,'e'],['Napomena',36,'t'],['Upisao/la',22,'t'],['Stornirano',22,'t']],redovi:[...st.isplate].reverse().map(i=>[i.datum,ime(i),i.iznos,i.napomena,i.upisao_ime,i.stornirano?'da, '+(i.stornirao_ime||''):''])},
     {ime:'Zahtjevi koji čekaju',stupci:[['Datum',14,'d'],['Ime',22,'t'],['Upis',50,'t'],['Opis',34,'t'],['Razlog',40,'t']],redovi:zah.map(z=>[z.datum,ime(z),opis(z),z.napomena,z.razlog])},
     {ime:'Cijene',stupci:[['Za koga',22,'t'],['Vrsta',14,'t'],['Zemlja',16,'t'],['Vrijedi od',14,'d'],['Iznos €',13,'e']],redovi:e.cijene.map(c=>[c.radnik?ime(c):'Svi (opća)',c.kategorija==='g'?'Gaža':c.kategorija==='s'?'Skladište':'Dnevnica',c.zemlja?zemlja(c.zemlja):'',c.od,c.iznos])},

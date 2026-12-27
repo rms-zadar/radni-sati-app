@@ -199,7 +199,16 @@ textarea{resize:none}
 #obav[hidden]{display:none}
 #obav span{flex:1}
 #obav button{flex:none}
-#obav .da{background:var(--acc);color:var(--ink);font-weight:700}
+#obav .da{padding:8px 16px;border-radius:10px;background:var(--acc);color:var(--ink);font-weight:700}
+#d-gaze{margin:0 0 10px}
+.gz-o{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:4px 0 0}
+.gz-o span{flex:1}
+.clan summary small{display:block;font-weight:400;font-size:14px}
+.gz.nije .gl>span{color:var(--dim)}
+.gz p{margin:6px 0 0}
+.izrez{display:grid;place-items:center;margin:12px 0}
+.izrez canvas{width:min(280px,100%);aspect-ratio:1;border-radius:50%;touch-action:none;cursor:grab;background:#fff}
+input[type=range]{width:100%;height:44px;accent-color:var(--acc)}
 .stanje{flex:none;font-weight:700}
 .unos{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
 .unos small{display:block;color:var(--dim);font-size:14px}
@@ -304,10 +313,20 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
   <div class="dva"><div><label class="lab" for="i-od">Od</label><input class="txt" type="date" id="i-od"></div><div><label class="lab" for="i-do">Do</label><input class="txt" type="date" id="i-do"></div></div>
   <fieldset class="izbor"><legend class="lab">Korisnici</legend><div id="i-ljudi"></div></fieldset>
   <div id="i-sadrzaj"></div>
+  <h2>Gaže</h2>
+  <p class="dim" style="margin:0">Popis dolazi iz R.M.S. kalendara. Naziv sa znakom # nije gaža.</p>
+  <button class="main sek" id="i-gaze">Popis gaža</button>
   <h2>Sigurnosna kopija</h2>
   <p class="dim" style="margin:0">Svi upisi, troškovi, isplate i cijene svih ljudi u jednoj Excel datoteci.</p>
   <p class="dim" id="kopija-kad" style="margin:4px 0 0"></p>
   <button class="main sek" id="kopija">Preuzmi sigurnosnu kopiju</button>
+</main>
+<main id="v-gaze" hidden>
+  <button class="link" id="gz-natrag">‹ Natrag na izvještaj</button>
+  <h2>Gaže</h2>
+  <p class="dim" id="gz-stanje" role="status" style="margin:0 0 10px"></p>
+  <div class="gumbi"><button id="gz-osvjezi">Osvježi iz kalendara</button><button id="gz-nova">Dodaj gažu</button></div>
+  <div id="gz-lista"></div>
 </main>
 <main id="v-isplate" hidden><div id="s-sadrzaj"></div></main>
 <main id="v-ekipa" hidden><div id="e-sadrzaj"></div></main>
@@ -316,6 +335,7 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
 <div id="toast" role="alert" hidden></div>
 <script src="config.js"></script>
 <script src="app.js"></script>
+<script src="gaze.js"></script>
 <script src="obavijesti.js"></script>
 <script src="excel.js"></script>
 </body>

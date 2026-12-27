@@ -800,26 +800,32 @@ $('i-ljudi').onchange=e=>{
 async function ucitajIzv(){
   if(!nov)await ucitajNovosti();crtajIzbor();
   const od=$('i-od').value,doo=$('i-do').value,b=++izvBr;izvR=null;
-  if(!odabrani.size)return crtajIzv();if(od<'2000-01-01'||!doo)return;
+  if(!izvLjudi().length)return crtajIzv();if(od<'2000-01-01'||!doo)return;
   $('i-sadrzaj').innerHTML='<p class="prazno">Učitavam...</p>';
   ucitajGaze(false);
   try{const r=await rpc('admin_izvjestaj',{p_od:od,p_do:doo});if(b!==izvBr)return;izvR=r}
   catch(e){if(b===izvBr)$('i-sadrzaj').innerHTML='<p class="prazno">Izvještaj nije učitan.</p>';return greska(e)}
   crtajIzv();
 }
+// Izvještaj po gažama uvijek uključuje sve ljude, inače trošak gaže ne bi bio potpun.
+let izvNacin='ljudi';
+function nacinIzv(n){izvNacin=n;for(const b of $('i-nacin').children)b.setAttribute('aria-pressed',b.dataset.nacin===n);$('i-izbor').hidden=n==='gaze'}
+$('i-nacin').onclick=e=>{const b=e.target.closest('[data-nacin]');if(!b||b.dataset.nacin===izvNacin)return;nacinIzv(b.dataset.nacin);izvR?crtajIzv():ucitajIzv()};
+const izvLjudi=()=>izvNacin==='gaze'?nov.ljudi:nov.ljudi.filter(p=>odabrani.has(p.id));
 const poKat=p=>['g','s','d'].map(k=>p.dani.reduce((a,x)=>a+Math.round(x['iznos_'+k]*100),0)/100);
 function crtajIzv(){
-  if(!odabrani.size){izv=null;$('i-sadrzaj').innerHTML='<p class="prazno">Odaberi jednog ili više korisnika za prikaz izvještaja.</p>';return}
-  const ljudi=nov.ljudi.filter(p=>odabrani.has(p.id)).map(p=>{
+  if(!izvLjudi().length){izv=null;$('i-sadrzaj').innerHTML='<p class="prazno">Odaberi jednog ili više korisnika za prikaz izvještaja.</p>';return}
+  const ljudi=izvLjudi().map(p=>{
     const dani=izvR.dani.filter(x=>x.radnik===p.id),tr=izvR.troskovi.filter(x=>x.radnik===p.id),u=zbroji(dani,tr);
     return{id:p.id,ime:p.ime,dani,tr,u,iznos:cent([...dani,...tr]),fali:dani.some(x=>x.bez_cijene)};
   }),d=ljudi.flatMap(p=>p.dani),t=ljudi.flatMap(p=>p.tr);
   const izn=(p,x)=>{const[g,s,n]=poKat(p);return redIzn('Gaža',g)+redIzn('Skladište',s)+redIzn('Dnevnice',n)+redIzn('Ostalo (troškovi)',x)};
   izv={od:$('i-od').value,do:$('i-do').value,ukupno:cent(ljudi),ljudi};
+  if(izvNacin==='gaze')return $('i-sadrzaj').innerHTML=izvGazaHtml();
   $('i-sadrzaj').innerHTML=(ljudi.length>1?`<h2>Ukupno odabrani (${ljudi.length})</h2><div class="sum">${zbrojHtml(zbroji(d,t))}</div><div class="kart">${izn({dani:d},cent(t))}<div class="gl veliko"><span>Ukupno</span><span>${eur(izv.ukupno)}</span></div></div>`:'')
     +'<button class="main" id="i-salji">Podijeli izvještaj</button><button class="main sek" id="i-excel" style="margin-top:0">Preuzmi Excel</button>'
     +ljudi.map(p=>`<div class="kart"><div class="gl">${osobaHtml(p.id,p.ime)}<span>${eur(p.iznos)}</span></div>${p.dani.length||p.tr.length?`<p>${opisU(p.u)}</p>${izn(p,p.u.t)}${p.fali?'<p class="upoz">Za dio upisa nema cijene, pa iznos nije potpun.</p>':''}`:'<p class="dim">Nema upisa u ovom razdoblju.</p>'}</div>`).join('')
-    +poGazamaHtml()+'<h2>Po danima</h2>'+redoviDana();
+    +'<h2>Po danima</h2>'+redoviDana();
 }
 const skrati=t=>{const z=[...t.trim().replace(/\s+/g,' ')];return z.length>18?z.slice(0,18).join('').trimEnd()+'...':z.join('')};
 // Do dva mjeseca prikazuju se i dani bez upisa, a za duža razdoblja samo upisani.
@@ -851,7 +857,8 @@ $('iz-dan-sadrzaj').onclick=e=>{
 $('iz-natrag').onclick=()=>natrag();
 $('i-sadrzaj').onclick=async e=>{
   const b=e.target.closest('[data-izvdan]');if(b){izvDan=b.dataset.izvdan;izvScroll=scrollY;return pokazi('izvdan')}
-  if(e.target.id==='i-excel'&&izv)return radi(e.target,excelIzvjestaja);
+  if(e.target.id==='i-excel'&&izv)return radi(e.target,izvNacin==='gaze'?excelGaza:excelIzvjestaja);
+  const gs=e.target.closest('[data-gzsalji]');if(izv&&(gs||e.target.id==='i-salji'&&izvNacin==='gaze'))return podijeli('Gaže '+dat(izv.od)+' - '+dat(izv.do),tekstGaza(gs&&gs.dataset.gzsalji));
   if(e.target.id!=='i-salji'||!izv)return;
   const t=['RADNI SATI',dat(izv.od)+' - '+dat(izv.do),''];
   for(const p of izv.ljudi){
@@ -861,9 +868,12 @@ $('i-sadrzaj').onclick=async e=>{
     t.push('Ukupno: '+opisU(p.u)+(p.u.t?', troškovi '+eur(p.u.t):''),'');
   }
   if(izv.ljudi.length>1)t.push('SVEUKUPNO: '+eur(izv.ukupno));
-  if(window.Native)Native.share('Radni sati '+dat(izv.od)+' - '+dat(izv.do),t.join('\n').trim());
-  else try{await navigator.clipboard.writeText(t.join('\n').trim());toast('Izvještaj je kopiran.')}catch(x){toast('Kopiranje nije uspjelo.')}
+  podijeli('Radni sati '+dat(izv.od)+' - '+dat(izv.do),t.join('\n').trim());
 };
+async function podijeli(naslov,t){
+  if(window.Native)Native.share(naslov,t);
+  else try{await navigator.clipboard.writeText(t);toast('Izvještaj je kopiran.')}catch(x){toast('Kopiranje nije uspjelo.')}
+}
 
 /* ---------- admin: ekipa i cijene ---------- */
 let ek=null;
@@ -937,7 +947,7 @@ async function obrisiOsobu(id,ime){
 }
 $('e-sadrzaj').onclick=e=>{
   const b=e.target.closest('button');if(!b||b.dataset.profil)return;
-  if(b.dataset.izvosoba)return radi(b,async()=>{const id=b.dataset.izvosoba;if(!nov||!nov.ljudi.some(p=>p.id===id))await ucitajNovosti(true);if(ekran!=='ekipa')return;odabrani=new Set([id]);pokazi('izv')});
+  if(b.dataset.izvosoba)return radi(b,async()=>{const id=b.dataset.izvosoba;if(!nov||!nov.ljudi.some(p=>p.id===id))await ucitajNovosti(true);if(ekran!=='ekipa')return;odabrani=new Set([id]);nacinIzv('ljudi');pokazi('izv')});
   const s=b.dataset,o=ek.ljudi.find(p=>p.id===(s.cijena||s.akt||s.uloga||s.loz||s.obrisi));
   radi(b,async()=>{
     if(s.obrisi){if(await obrisiOsobu(o.id,o.ime))await ucitajEkipu();return}

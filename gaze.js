@@ -24,7 +24,7 @@ function ucitajGaze(odmah){
         const id=S.ja&&S.ja.id,j=await rpc('gaze',{p_osvjezi:!!odmah&&!cekaj});if(!S.ja||S.ja.id!==id)return;
         const novo=JSON.stringify(j.gaze)!==JSON.stringify(gazePopis()),svjeze=j.uspjelo!==(S.gaze&&S.gaze.uspjelo);
         S.gaze={l:j.gaze,uspjelo:j.uspjelo,greska:j.greska};zapamti();
-        if(novo||!cekaj||svjeze){gazePromjena();crtajDanGaze();if(novo&&ekran==='izv'&&izvR&&odabrani.size)crtajIzv();if(novo&&ekran==='dan'&&!$('dlg').open&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))crtajDan()}
+        if(novo||!cekaj||svjeze){gazePromjena();crtajDanGaze();if(novo&&ekran==='izv'&&izvR)crtajIzv();if(novo&&ekran==='dan'&&!$('dlg').open&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))crtajDan()}
         if(!j.trazim&&!cekaj||cekaj&&svjeze)break;
       }
     }catch(e){if(e instanceof Odjavljen||odmah)greska(e)}finally{gazeRad=null}
@@ -63,9 +63,27 @@ function poGazama(ljudi){
   return[...m.values()].map(q=>{const l=[...q.ljudi.values()].map(r=>({...r,g:r.g/100,d:r.d/100,iznos:(r.g+r.d)/100}));return{id:q.id,g:q.id?gaza(q.id):null,ime:q.id?nazivG(q.id):'Bez odabrane gaže',ljudi:l,h:l.reduce((a,r)=>a+r.h,0),iznos:cent(l)}})
     .sort((a,b)=>!a.id-!b.id||((b.g?b.g.od:'')>(a.g?a.g.od:'')?1:-1));
 }
-function poGazamaHtml(){
-  const l=poGazama(izv.ljudi);if(!l.length)return'';
-  return'<h2>Po gažama</h2><p class="dim" style="margin:0 0 8px">Trošak rada: sati gaže i dnevnice. Troškovi pod „Ostalo” nisu uključeni.</p>'+l.map(q=>`<details class="kart clan" data-gz="${q.id}"><summary><b>${esc(q.ime)}${q.g?`<small class="dim">${rasponG(q.g)}</small>`:''}</b><span class="stanje">${eur(q.iznos)}</span></summary><p class="dim">${br(q.h)} h, ljudi: ${q.ljudi.length}</p>${q.ljudi.map(r=>`<div class="gl tanko"><span>${esc(r.ime)}<br><span class="dim">${br(r.h)} h${r.d?', dnevnice '+eur(r.d):''}</span></span><span>${eur(r.iznos)}</span></div>`).join('')}</details>`).join('');
+const daniG=r=>[...r.dani].sort().map(k=>izK(k).getDate()+'. '+(izK(k).getMonth()+1)+'.').join(', ');
+const brojLj=n=>n===1?'1 osoba':n+' ljudi';
+// Dnevnice u danu s više gaža ne pripadaju nijednoj, pa se prikazuju zasebno da se ne izgube.
+const dnevniceViseGaza=ljudi=>cent(ljudi.flatMap(p=>p.dani).filter(x=>x.dt&&new Set(popisT(x.g_vr).map(v=>v.gaza?gazaId(v.gaza):'')).size>1).map(x=>({iznos:x.iznos_d})));
+function izvGazaHtml(){
+  const l=poGazama(izv.ljudi);
+  if(!l.length)return'<p class="prazno">U ovom razdoblju nema upisanih sati gaže.</p>';
+  const n=l.filter(q=>q.id).length,bez=izv.ljudi.some(p=>p.dani.some(x=>x.bez_cijene&&+x.g)),dn=dnevniceViseGaza(izv.ljudi);
+  return`<div class="sum" style="margin-top:14px"><div class="all prvi"><span>Trošak rada na gažama</span><span>${eur(cent(l))}</span></div></div><p class="dim">Broj gaža: ${n}, sati: ${br(l.reduce((a,q)=>a+q.h,0))}. Uključeni su svi ljudi, sati gaže i dnevnice. Skladište i troškovi pod „Ostalo” nisu uključeni.</p>${dn?`<p class="upoz">Još ${eur(dn)} dnevnica nije pribrojeno, jer je u tim danima bilo više gaža.</p>`:''}${bez?'<p class="upoz">Za dio upisa nema cijene, pa iznos nije potpun.</p>':''}`
+    +'<button class="main" id="i-salji">Podijeli izvještaj</button><button class="main sek" id="i-excel" style="margin-top:0">Preuzmi Excel</button>'
+    +l.map(q=>`<details class="kart clan" data-gz="${q.id}"><summary><b>${esc(q.ime)}<small class="dim">${q.g?rasponG(q.g)+', ':''}${brojLj(q.ljudi.length)}, ${br(q.h)} h</small></b><span class="stanje">${eur(q.iznos)}</span></summary>${q.id?'':'<p class="dim">Gažu dodaješ u danu te osobe: Ekipa, Uredi dan, pa dodirni termin.</p>'}${q.ljudi.map(r=>`<div class="gl tanko"><span>${esc(r.ime)}<br><span class="dim">${br(r.h)} h${r.d?', dnevnice '+eur(r.d):''}<br>${daniG(r)}</span></span><span>${eur(r.iznos)}</span></div>`).join('')}<div class="gumbi"><button data-gzsalji="${q.id||'-'}">Podijeli</button></div></details>`).join('');
+}
+function tekstGaza(id){
+  const l=poGazama(izv.ljudi).filter(q=>!id||(q.id||'-')===id),t=['TROŠAK RADA PO GAŽAMA',dat(izv.od)+' - '+dat(izv.do),''];
+  for(const q of l){
+    t.push(q.ime.toUpperCase()+(q.g?' ('+rasponG(q.g)+')':'')+': '+eur(q.iznos));
+    for(const r of q.ljudi)t.push(r.ime+': '+br(r.h)+' h = '+eur(r.g)+(r.d?', dnevnice '+eur(r.d):'')+' ('+daniG(r)+')');
+    t.push('');
+  }
+  if(l.length>1)t.push('SVEUKUPNO: '+eur(cent(l)));
+  return t.join('\n').trim();
 }
 
 /* popis za administratora */

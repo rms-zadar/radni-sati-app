@@ -55,6 +55,12 @@ const STUPCI_ZBROJA=[['Ime',22,'t'],['Gaža h',11,'h'],['Skladište h',12,'h'],[
 function redZbroja(ime,dani,tr){const u=zbroji(dani,tr),[g,s,d]=poKat({dani});return[ime,u.g,u.s,sati(u),u.puna,u.pola,g,s,d,u.t,cent([...dani,...tr])]}
 // Odabrani korisnici i razdoblje iz izvještaja.
 const listGaza=ljudi=>({ime:'Po gažama',zbroj:true,stupci:[['Gaža',32,'t'],['Datum od',14,'d'],['Datum do',14,'d'],['Ime',22,'t'],['Sati',10,'h'],['Gaža €',13,'e'],['Dnevnice €',13,'e'],['Ukupno €',14,'e']],redovi:poGazama(ljudi).flatMap(q=>q.ljudi.map(r=>[q.ime,q.g?q.g.od:'',q.g?q.g.do:'',r.ime,r.h,r.g,r.d,r.iznos]))});
+// Izvještaj po gažama: jedan red po gaži, a na drugom listu po osobama.
+async function excelGaza(){
+  const b=xlsx([{ime:'Gaže',zbroj:true,stupci:[['Gaža',32,'t'],['Datum od',14,'d'],['Datum do',14,'d'],['Ljudi',10,'i'],['Sati',10,'h'],['Gaža €',13,'e'],['Dnevnice €',13,'e'],['Ukupno €',14,'e']],
+    redovi:poGazama(izv.ljudi).map(q=>[q.ime,q.g?q.g.od:'',q.g?q.g.do:'',q.ljudi.length,q.h,cent(q.ljudi.map(r=>({iznos:r.g}))),cent(q.ljudi.map(r=>({iznos:r.d}))),q.iznos])},{...listGaza(izv.ljudi),ime:'Po osobama'}]);
+  if(await spremiDatoteku(`RMS gaže ${izv.od} do ${izv.do}.xlsx`,b))toast('Excel je spremljen.');
+}
 async function excelIzvjestaja(){
   const ime=x=>izv.ljudi.find(p=>p.id===x.radnik).ime;
   const b=xlsx([{ime:'Zbroj',stupci:STUPCI_ZBROJA,zbroj:true,redovi:izv.ljudi.map(p=>redZbroja(p.ime,p.dani,p.tr))},listGaza(izv.ljudi),listDana(izv.ljudi.flatMap(p=>p.dani),ime),listTroskova(izv.ljudi.flatMap(p=>p.tr),ime)]);

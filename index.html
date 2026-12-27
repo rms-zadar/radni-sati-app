@@ -107,6 +107,9 @@ h2{font-size:20px;margin:24px 0 4px}
 .dva .txt{padding:12px 8px;font-size:16px}
 .kart .gl span{min-width:0;overflow-wrap:anywhere}
 .kart .gl span:last-child{flex:none}
+.nacin{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:12px}
+.nacin button{border-radius:9px;min-height:44px;color:var(--dim)}
+.nacin [aria-pressed=true]{background:var(--acc);color:var(--ink);font-weight:700}
 #v-izv>.gumbi button{flex:1;padding:0 8px;font-size:15px}
 :root{color-scheme:dark}
 select.txt{min-height:52px}
@@ -309,9 +312,10 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
   <div id="n-dolje"></div>
 </main>
 <main id="v-izv" hidden>
+  <div class="nacin" id="i-nacin"><button data-nacin="ljudi" aria-pressed="true">Po ljudima</button><button data-nacin="gaze" aria-pressed="false">Po gažama</button></div>
   <div class="gumbi"><button id="i-ovaj">Ovaj mjesec</button><button id="i-prosli">Prošli mjesec</button><button id="i-sve">Sve dosad</button></div>
   <div class="dva"><div><label class="lab" for="i-od">Od</label><input class="txt" type="date" id="i-od"></div><div><label class="lab" for="i-do">Do</label><input class="txt" type="date" id="i-do"></div></div>
-  <fieldset class="izbor"><legend class="lab">Korisnici</legend><div id="i-ljudi"></div></fieldset>
+  <fieldset class="izbor" id="i-izbor"><legend class="lab">Korisnici</legend><div id="i-ljudi"></div></fieldset>
   <div id="i-sadrzaj"></div>
   <h2>Gaže</h2>
   <p class="dim" style="margin:0">Popis dolazi iz R.M.S. kalendara. Naziv sa znakom # nije gaža.</p>

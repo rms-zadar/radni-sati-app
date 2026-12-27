@@ -105,7 +105,7 @@ function pokazi(e){
   $('ime').hidden=e==='prijava';zaglavlje();
   tabovi();scrollTo(0,0);
   if(e==='prijava')crtajPrijavu();
-  if(e==='dan'){dan??=danas;crtajDan();ucitajMj(dan.slice(0,7))}
+  if(e==='dan'){$('nap-b').open=false;dan??=danas;crtajDan();ucitajMj(dan.slice(0,7))}
   if(e==='mj'){mj??=danas.slice(0,7);crtajMj();ucitajMj(mj)}
   if(e==='dani')ucitajDane();
   if(e==='profil')ucitajProfil();
@@ -373,7 +373,11 @@ $('p-ob').innerHTML=OBROCI.map((n,i)=>`<option value="${i}">${n}</option>`).join
 $('p-dt').onchange=()=>{const dt=$('p-dt').value;mijenjaj({dt,dz:dt?zapis(dan).dz||'HR':'',...(dt?{}:{obroci:0})});polja()};
 $('p-ob').onchange=()=>mijenjaj({obroci:+$('p-ob').value});
 $('p-dz').onchange=()=>mijenjaj({dz:$('p-dz').value});
-$('nap').oninput=()=>mijenjaj({napomena:$('nap').value});
+$('nap').oninput=()=>{mijenjaj({napomena:$('nap').value});crtajNap()};
+// Sklopljen red pokazuje početak napomene, a otvoreno polje raste u visinu s tekstom.
+function crtajNap(){const n=$('nap');$('nap-k').textContent=n.value.trim().replace(/\s+/g,' ')||'dodaj';if($('nap-b').open){n.style.height='auto';n.style.height=n.scrollHeight+2+'px'}}
+$('nap-b').ontoggle=crtajNap;
+$('nap-b').querySelector('summary').onclick=()=>{if(!$('nap-b').open)setTimeout(()=>$('nap').focus(),50)};
 $('razlog').oninput=()=>mijenjaj({razlog:$('razlog').value});
 function polja(){
   const z=zapis(dan);for(const[k]of KAT){$('p-'+k).textContent=z[k]?br(z[k])+' h':'--';$('p-'+k).classList.toggle('prazan',!z[k])}
@@ -407,13 +411,13 @@ function crtajDan(){
   $('d-danas').toggleAttribute('data-on',dan===danas);$('d-jucer').toggleAttribute('data-on',dan===j);
   const f=forma(),z=zapis(dan),u=uBazi(dan);
   $('d-forma').hidden=$('spremi').hidden=$('d-kraj').hidden=!f;$('d-pregled').hidden=$('otkljucaj').hidden=f;
-  polja();$('nap').value=z.napomena;$('razlog').value=z.razlog||'';
+  polja();$('nap').value=z.napomena;crtajNap();$('razlog').value=z.razlog||'';
   $('kasni').hidden=!trazi(dan);$('kasni-opis').textContent=u?'Dan je već spremljen. Izmjena vrijedi tek kad je administrator odobri.':'Rok za ovaj dan je prošao. Sati se upisuju kad ih administrator odobri.';
   $('spremi').textContent=trazi(dan)?'Pošalji na odobrenje':'Spremi';
   $('d-pregled').innerHTML=u?`<div class="kart">${KAT.map(([k,n])=>`<p class="gl"><span>${n}</span><span>${br(u[k])} h</span></p>`).join('')}${terminiHtml(u)}${u.napomena?`<p class="dim">${esc(u.napomena)}</p>`:''}<p class="gl"><span>Dnevnica</span><span>${u.dt?esc(zemlja(u.dz)):'nema'}</span></p>${u.dt?`<p class="dim">Izbivanje: ${TRAJ[u.dt].toLowerCase()}, osigurani obroci: ${u.obroci||0}</p>`:''}</div>`:'';
   stanjeDana();troskoviDana();
 }
-const naDan=k=>{const m=dan.slice(0,7);if(k!==dan)otkljucan=null;dan=k;crtajDan();if(k.slice(0,7)!==m||!mojiMj[k.slice(0,7)])ucitajMj(k.slice(0,7))};
+const naDan=k=>{const m=dan.slice(0,7);if(k!==dan){otkljucan=null;$('nap-b').open=false}dan=k;crtajDan();if(k.slice(0,7)!==m||!mojiMj[k.slice(0,7)])ucitajMj(k.slice(0,7))};
 $('d-prije').onclick=()=>naDan(pomak(dan,-1));
 $('d-poslije').onclick=()=>{if(dan<danas)naDan(pomak(dan,1))};
 $('d-danas').onclick=()=>naDan(danas);$('d-jucer').onclick=()=>naDan(pomak(danas,-1));

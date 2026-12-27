@@ -184,6 +184,11 @@ dialog{max-height:92vh;overflow:auto}
 .clan details summary::after{content:none}
 .skup{padding:0;border-bottom:1px solid var(--line)}
 .skup summary{min-height:54px}
+textarea{resize:none}
+#nap{display:block;margin-bottom:14px;overflow:hidden}
+#nap-b{margin-top:8px}
+#nap-b summary b{flex:none}
+#nap-k{flex:1;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stanje{flex:none;font-weight:700}
 .unos{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
 .unos small{display:block;color:var(--dim);font-size:14px}
@@ -234,8 +239,8 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
   <div class="gumbi" id="d-brzo"><button id="d-jucer">Jučer</button><button id="d-danas">Danas</button><button id="d-kal" aria-haspopup="dialog">Kalendar</button></div>
   <div id="d-pregled"></div>
   <div id="d-forma"><div id="polja"></div>
-  <label class="lab" for="nap">Napomena</label>
-  <textarea id="nap" rows="2" maxlength="300" placeholder="Koja gaža, što je pod ostalo..."></textarea>
+  <details class="clan skup" id="nap-b"><summary><b>Napomena</b><span class="dim" id="nap-k"></span></summary>
+  <textarea id="nap" rows="2" maxlength="300" aria-label="Napomena" placeholder="Koja gaža, što je pod ostalo..."></textarea></details>
   <div class="row"><label for="p-dt">Dnevnica<small>trajanje izbivanja</small></label><select class="txt" id="p-dt"></select></div>
   <div class="row" id="zemlja"><label for="p-dz">Zemlja</label><select class="txt" id="p-dz"></select></div>
   <div class="row" id="obroci"><label for="p-ob">Osigurani obroci<small>plaća ih firma</small></label><select class="txt" id="p-ob"></select></div></div>

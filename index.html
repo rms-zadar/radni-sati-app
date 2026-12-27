@@ -182,6 +182,9 @@ dialog{max-height:92vh;overflow:auto}
 .cij .gl span{flex:0 1 auto}
 .clan details summary{min-height:44px;color:var(--dim);text-decoration:underline}
 .clan details summary::after{content:none}
+.skup{padding:0;border-bottom:1px solid var(--line)}
+.skup summary{min-height:54px}
+.stanje{flex:none;font-weight:700}
 .unos{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
 .unos small{display:block;color:var(--dim);font-size:14px}
 .unos input.txt{width:112px;flex:none;text-align:right;font-size:18px}
@@ -283,6 +286,10 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
   <div class="dva"><div><label class="lab" for="i-od">Od</label><input class="txt" type="date" id="i-od"></div><div><label class="lab" for="i-do">Do</label><input class="txt" type="date" id="i-do"></div></div>
   <fieldset class="izbor"><legend class="lab">Korisnici</legend><div id="i-ljudi"></div></fieldset>
   <div id="i-sadrzaj"></div>
+  <h2>Sigurnosna kopija</h2>
+  <p class="dim" style="margin:0">Svi upisi, troškovi, isplate i cijene svih ljudi u jednoj Excel datoteci.</p>
+  <p class="dim" id="kopija-kad" style="margin:4px 0 0"></p>
+  <button class="main sek" id="kopija">Preuzmi sigurnosnu kopiju</button>
 </main>
 <main id="v-isplate" hidden><div id="s-sadrzaj"></div></main>
 <main id="v-ekipa" hidden><div id="e-sadrzaj"></div></main>
@@ -291,5 +298,6 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
 <div id="toast" role="alert" hidden></div>
 <script src="config.js"></script>
 <script src="app.js"></script>
+<script src="excel.js"></script>
 </body>
 </html>

@@ -96,7 +96,7 @@ function tabovi(){
   $('tabs').hidden=ekran==='prijava'||ekran==='ceka';
   $('tabs').innerHTML=TAB().map(([k,n])=>`<button data-t="${k}"${k===(jeAdmin()&&({mj:'dan',dani:'dan',poruke:'novosti',razgovor:'novosti',izvdan:'izv'})[ekran]||(ekran==='razgovor'?'poruke':ekran))?' aria-current="page"':''}>${n}${znak(k)?`<span class="znak">${znak(k)}</span>`:''}</button>`).join('');
 }
-$('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;if(b.dataset.t==='dan'){dan=danas;otkljucan=null}if(b.dataset.t==='mj')mj=danas.slice(0,7);pokazi(b.dataset.t)};
+$('tabs').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;otvNov.clear();if(b.dataset.t==='dan'){dan=danas;otkljucan=null}if(b.dataset.t==='mj')mj=danas.slice(0,7);pokazi(b.dataset.t)};
 const zaglavlje=()=>{$('ime').innerHTML=S.ja?av(S.ja.id,S.ja.ime)+`<span>${esc(S.ja.ime)}</span>`:'Odjava'};
 function pokazi(e){
   if(e==='poruke'&&!jeAdmin()){razgId=S.ja.id;e='razgovor'}
@@ -113,8 +113,9 @@ function pokazi(e){
   if(e==='razgovor')crtajRazgovor();
   if(e==='izvdan')crtajIzvDan();
   if(e==='novosti')ucitajNovosti();
+  if(e==='izv')crtajKopiju();
   if(e==='izv'){if(iz==='izvdan'&&izv)scrollTo(0,izvScroll);else if(!$('i-od').value)razdoblje(danas);else ucitajIzv()}
-  if(e==='isplate')ucitajStanje();
+  if(e==='isplate'){otvIsplate.clear();ucitajStanje()}
   if(e==='ekipa'){otvoreni.clear();ucitajEkipu()} // svako otvaranje kartice počinje sklopljeno
 }
 
@@ -721,7 +722,7 @@ $('rz-natrag').onclick=()=>natrag();
 setInterval(()=>{if(ekran==='razgovor'&&!document.hidden&&S.ja&&S.sesija)ucitajRazgovor(true)},10000);
 
 /* ---------- admin: novosti ---------- */
-let nov=null,novBr=0;
+let nov=null,novBr=0;const otvNov=new Map();
 const vrijeme=t=>{const d=new Date(t);return d.getDate()+'. '+(d.getMonth()+1)+'. u '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 function novRaspon(){
   const v=$('f-raz').value,k=$('f-dan').value||danas;if(!v)return[null,null];
@@ -745,13 +746,20 @@ async function ucitajNovosti(tiho){
     +(nov.troskovi.length?'<h2>Troškovi za odobrenje</h2>'+nov.troskovi.map(t=>`<div class="kart">${glava(t,eur(t.iznos))}<p>${esc(t.opis)}</p><p class="dim">${datDan(t.datum)}</p>${t.razlog?`<p>Razlog kašnjenja: ${esc(t.razlog)}</p>`:''}<div class="gumbi"><button class="da" data-tr="${t.id}" data-ok="1">Odobri</button><button data-tr="${t.id}">Odbij</button></div></div>`).join(''):'')
     +(nov.kasne.length?`<h2>Bez upisa za jučer</h2><div class="kart"><p class="dim">Rok istječe danas u ponoć.</p>${nov.kasne.map(p=>`<div class="gl sred">${osobaHtml(p.id,p.ime)}<button class="link" data-podsjeti="${p.id}">${p.podsjecen?'Podsjeti opet':'Podsjeti'}</button></div>`).join('')}${nov.kasne.length>1?'<div class="gumbi"><button data-podsjeti="svi">Podsjeti sve</button></div>':''}</div>`:'');
   const VR={upis:'upisano',izmjena:'izmijenjeno',brisanje:'obrisano'};
-  $('n-dolje').innerHTML=(nov.upisi.length?nov.upisi.slice(0,200).map(v=>v.tip==='trosak'
+  const kartica=v=>v.tip==='trosak'
     ?`<div class="kart">${glava(v,datDan(v.datum))}<p>ostalo, ${eur(v.iznos)}: ${esc(v.opis)}</p><p class="dim">poslano ${vrijeme(v.kada)}, ${ST[v.status]}${v.odobrio_ime?' ('+esc(v.odobrio_ime)+')':''}</p></div>`
-    :`<div class="kart">${glava(v,datDan(v.datum))}${v.vrsta==='brisanje'?'':`<p>${opis(v)}</p>`}${v.napomena?`<p class="dim">${esc(v.napomena)}</p>`:''}<p class="dim">${VR[v.vrsta]} ${vrijeme(v.kada)}${v.odobrio_ime?(v.admin_uredio?', uredio/la ':', odobrio/la ')+esc(v.odobrio_ime):''}</p></div>`).join(''):'<p class="prazno">Nema upisa za odabrani filtar.</p>')
+    :`<div class="kart">${glava(v,datDan(v.datum))}${v.vrsta==='brisanje'?'':`<p>${opis(v)}</p>`}${v.napomena?`<p class="dim">${esc(v.napomena)}</p>`:''}<p class="dim">${VR[v.vrsta]} ${vrijeme(v.kada)}${v.odobrio_ime?(v.admin_uredio?', uredio/la ':', odobrio/la ')+esc(v.odobrio_ime):''}</p></div>`;
+  // Po danu kad je upis stigao: današnji su otvoreni, a raniji sklopljeni. Kad je odabran jedan dan, sve je otvoreno.
+  const po=new Map(),filtar=$('f-raz').value||$('f-kor').value||$('f-kat').value,j=pomak(danas,-1);
+  for(const v of nov.upisi.slice(0,200)){const k=kljuc(new Date(v.kada));if(!po.has(k))po.set(k,[]);po.get(k).push(v)}
+  $('n-dolje').innerHTML=(!po.size?`<p class="prazno">${filtar?'Nema upisa za odabrani filtar.':'Još nema upisa.'}</p>`:(po.has(danas)||filtar?'':'<p class="prazno">Danas još nema novih upisa.</p>')
+    +[...po].map(([k,l])=>`<details class="clan skup" data-nd="${k}"${otvNov.get(k)??(k===danas||$('f-raz').value==='dan')?' open':''}><summary><b>${k===danas?'Danas':k===j?'Jučer':datDan(k)}</b><span class="dim">${l.length}</span></summary>${l.map(kartica).join('')}</details>`).join(''))
     +(nov.upisi.length>200?'<p class="prazno">Prikazano je zadnjih 200. Suzi filtar za starije upise.</p>':'');
 }
+// Pamti se samo ono što je korisnik sam otvorio ili zatvorio, do sljedećeg otvaranja kartice.
+$('n-dolje').addEventListener('click',e=>{const s=e.target.closest('summary');if(s){const d=s.parentElement;otvNov.set(d.dataset.nd,!d.open)}});
 $('f-dan').onchange=()=>{if($('f-dan').value>='2020-01-01')ucitajNovosti()};
-$('f-raz').onchange=()=>{if(!$('f-dan').value)$('f-dan').value=danas;ucitajNovosti()};
+$('f-raz').onchange=()=>{otvNov.clear();if(!$('f-dan').value)$('f-dan').value=danas;ucitajNovosti()};
 $('f-kor').onchange=$('f-kat').onchange=()=>ucitajNovosti();
 $('n-poruke').onclick=()=>pokazi('poruke');$('po-natrag').onclick=()=>natrag();
 $('n-gore').onclick=e=>{
@@ -808,7 +816,7 @@ function crtajIzv(){
   const izn=(p,x)=>{const[g,s,n]=poKat(p);return redIzn('Gaža',g)+redIzn('Skladište',s)+redIzn('Dnevnice',n)+redIzn('Ostalo (troškovi)',x)};
   izv={od:$('i-od').value,do:$('i-do').value,ukupno:cent(ljudi),ljudi};
   $('i-sadrzaj').innerHTML=(ljudi.length>1?`<h2>Ukupno odabrani (${ljudi.length})</h2><div class="sum">${zbrojHtml(zbroji(d,t))}</div><div class="kart">${izn({dani:d},cent(t))}<div class="gl veliko"><span>Ukupno</span><span>${eur(izv.ukupno)}</span></div></div>`:'')
-    +'<button class="main" id="i-salji">Podijeli izvještaj</button>'
+    +'<button class="main" id="i-salji">Podijeli izvještaj</button><button class="main sek" id="i-excel" style="margin-top:0">Preuzmi Excel</button>'
     +ljudi.map(p=>`<div class="kart"><div class="gl">${osobaHtml(p.id,p.ime)}<span>${eur(p.iznos)}</span></div>${p.dani.length||p.tr.length?`<p>${opisU(p.u)}</p>${izn(p,p.u.t)}${p.fali?'<p class="upoz">Za dio upisa nema cijene, pa iznos nije potpun.</p>':''}`:'<p class="dim">Nema upisa u ovom razdoblju.</p>'}</div>`).join('')
     +'<h2>Po danima</h2>'+redoviDana();
 }
@@ -842,6 +850,7 @@ $('iz-dan-sadrzaj').onclick=e=>{
 $('iz-natrag').onclick=()=>natrag();
 $('i-sadrzaj').onclick=async e=>{
   const b=e.target.closest('[data-izvdan]');if(b){izvDan=b.dataset.izvdan;izvScroll=scrollY;return pokazi('izvdan')}
+  if(e.target.id==='i-excel'&&izv)return radi(e.target,excelIzvjestaja);
   if(e.target.id!=='i-salji'||!izv)return;
   const t=['RADNI SATI',dat(izv.od)+' - '+dat(izv.do),''];
   for(const p of izv.ljudi){
@@ -952,17 +961,18 @@ $('e-sadrzaj').onclick=e=>{
 };
 
 /* ---------- admin: isplate i stanje ---------- */
-let sta=null;
+let sta=null;const otvIsplate=new Set();
 async function ucitajStanje(){
   try{sta=await rpc('admin_stanje')}catch(e){return greska(e)}if(ekran!=='isplate')return;
   const dug=sta.ljudi.reduce((a,p)=>a+Math.max(0,Math.round(p.stanje*100)),0)/100;
-  $('s-sadrzaj').innerHTML=`<div class="sum" style="margin-top:16px"><div class="all" style="border:0;margin:0;padding:0"><span>Ukupno za isplatu</span><span>${eur(dug)}</span></div></div>`
-    +sta.ljudi.map(p=>{const l=sta.isplate.filter(i=>i.radnik===p.id);return`<div class="kart"><div class="gl">${osobaHtml(p.id,p.ime+dodatak(p))}<span>${p.stanje<0?'preplaćeno '+eur(-p.stanje):eur(p.stanje)}</span></div><p class="dim">Zarađeno ${eur(p.zaradeno)}, troškovi ${eur(p.troskovi)}, isplaćeno ${eur(p.isplaceno)}</p>${p.bez_cijene?'<p class="upoz">Za dio upisa nema cijene, pa stanje nije potpuno.</p>':''}<div class="gumbi"><button class="da" data-isplata="${p.id}">Upiši isplatu</button></div>`
-      +(l.length?`<details><summary>Isplate (${l.length})</summary>${l.map(i=>`<div class="gl" style="font-weight:400;align-items:center"><span>${i.stornirano?`<s>${eur(i.iznos)}</s>`:eur(i.iznos)}, ${dat(i.datum)}<br><span class="dim">${i.napomena?esc(i.napomena)+', ':''}${i.stornirano?'stornirao/la '+esc(i.stornirao_ime):'upisao/la '+esc(i.upisao_ime)}</span></span>${i.stornirano?'':`<button class="link" data-storno="${i.id}">Storniraj</button>`}</div>`).join('')}</details>`:'')+'</div>'}).join('');
+  $('s-sadrzaj').innerHTML=`<div class="sum" style="margin-top:16px"><div class="all" style="border:0;margin:0;padding:0"><span>Ukupno za isplatu</span><span>${eur(dug)}</span></div></div>${sta.ljudi.some(p=>p.bez_cijene)?'<p class="upoz">Za neke upise nema cijene, pa iznosi nisu potpuni.</p>':''}`
+    +sta.ljudi.map(p=>{const l=sta.isplate.filter(i=>i.radnik===p.id);return`<details class="kart clan" data-isp="${p.id}"${otvIsplate.has(p.id)?' open':''}><summary>${av(p.id,p.ime)}<b>${esc(p.ime+dodatak(p))}</b><span class="stanje${p.bez_cijene?' upoz':''}">${p.stanje<0?'preplaćeno '+eur(-p.stanje):eur(p.stanje)}</span></summary><p class="dim">Zarađeno ${eur(p.zaradeno)}, troškovi ${eur(p.troskovi)}, isplaćeno ${eur(p.isplaceno)}</p>${p.bez_cijene?'<p class="upoz">Za dio upisa nema cijene, pa stanje nije potpuno.</p>':''}<div class="gumbi"><button class="da" data-isplata="${p.id}">Upiši isplatu</button><button data-profil="${p.id}">Profil</button></div>`
+      +(l.length?`<p class="lab">Isplate (${l.length})</p>${l.map(i=>`<div class="gl" style="font-weight:400;align-items:center"><span>${i.stornirano?`<s>${eur(i.iznos)}</s>`:eur(i.iznos)}, ${dat(i.datum)}<br><span class="dim">${i.napomena?esc(i.napomena)+', ':''}${i.stornirano?'stornirao/la '+esc(i.stornirao_ime):'upisao/la '+esc(i.upisao_ime)}</span></span>${i.stornirano?'':`<button class="link" data-storno="${i.id}">Storniraj</button>`}</div>`).join('')}`:'')+'</details>'}).join('');
 }
+$('s-sadrzaj').addEventListener('toggle',e=>{const id=e.target.dataset.isp;if(id)e.target.open?otvIsplate.add(id):otvIsplate.delete(id)},true);
 const noviId=()=>{const b=crypto.getRandomValues(new Uint8Array(16));b[6]=b[6]&15|64;b[8]=b[8]&63|128;const h=[...b].map(x=>x.toString(16).padStart(2,'0')).join('');return h.replace(/^(.{8})(.{4})(.{4})(.{4})/,'$1-$2-$3-$4-')};
 $('s-sadrzaj').onclick=e=>{
-  const b=e.target.closest('button');if(!b)return;const s=b.dataset;
+  const b=e.target.closest('button');if(!b||b.dataset.profil)return;const s=b.dataset;
   radi(b,async()=>{
     if(s.isplata){
       const o=sta.ljudi.find(p=>p.id===s.isplata);
@@ -1010,7 +1020,3 @@ window.natrag=()=>{
   const p=jeAdmin()&&!['mj','dani'].includes(ekran)?'novosti':'dan';
   if(['prijava','ceka',p].includes(ekran))return false;pokazi(p);return true;
 };
-if(CFG.kljuc==='JAVNI-KLJUC'){pokazi('prijava');toast('Aplikacija još nije povezana s bazom (config.js).')}
-else if(S.sesija&&S.ja&&S.ja.aktivan){dan=danas;mj=danas.slice(0,7);pokazi(jeAdmin()?'novosti':'dan');ucitajSlike();osvjezi()}
-else start();
-if(uApk)Native.radi(); // zadnji red: sve iznad se učitalo bez greške

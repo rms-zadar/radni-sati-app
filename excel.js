@@ -81,4 +81,5 @@ $('kopija').onclick=()=>radi($('kopija'),sigurnosnaKopija);
 if(CFG.kljuc==='JAVNI-KLJUC'){pokazi('prijava');toast('Aplikacija još nije povezana s bazom (config.js).')}
 else if(S.sesija&&S.ja&&S.ja.aktivan){dan=danas;mj=danas.slice(0,7);pokazi(jeAdmin()?'novosti':'dan');ucitajSlike();osvjezi()}
 else start();
+pocetniCilj();
 if(uApk)Native.radi(); // zadnji red: sve iznad se učitalo bez greške

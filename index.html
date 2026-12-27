@@ -195,6 +195,11 @@ textarea{resize:none}
 #dn-b .row:last-child,#dn-b .row:has(+[hidden]){border-bottom:0}
 .skl summary b{flex:none}
 .skl summary .dim{flex:1;min-width:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#obav{display:flex;align-items:center;gap:12px;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px;font-size:15px}
+#obav[hidden]{display:none}
+#obav span{flex:1}
+#obav button{flex:none}
+#obav .da{background:var(--acc);color:var(--ink);font-weight:700}
 .stanje{flex:none;font-weight:700}
 .unos{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
 .unos small{display:block;color:var(--dim);font-size:14px}
@@ -218,6 +223,7 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
 </style>
 </head>
 <body>
+<div id="obav" role="status" hidden><span>Želiš li da ti javimo poruke i odobrenja?</span><button class="da" data-ob="da">Uključi</button><button class="link" data-ob="kasnije">Ne sada</button></div>
 <div id="stara" role="alert" hidden>Otvorena je stara verzija aplikacije. Zatvori je i otvori najnoviju.</div>
 <header><h1><img src="logo-rms.svg" alt="RMS"><span>Radni sati</span></h1><button id="ime" aria-label="Moj profil"></button></header>
 <main id="v-prijava" hidden>
@@ -310,6 +316,7 @@ details summary{min-height:44px;display:flex;align-items:center;color:var(--dim)
 <div id="toast" role="alert" hidden></div>
 <script src="config.js"></script>
 <script src="app.js"></script>
+<script src="obavijesti.js"></script>
 <script src="excel.js"></script>
 </body>
 </html>

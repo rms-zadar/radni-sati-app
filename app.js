@@ -103,7 +103,7 @@ function pokazi(e){
   const iz=ekran;ekran=e;
   for(const x of['prijava','ceka','dan','dani','mj','profil','poruke','razgovor','izvdan','novosti','izv','isplate','ekipa'])$('v-'+x).hidden=x!==e;
   $('ime').hidden=e==='prijava';zaglavlje();
-  tabovi();scrollTo(0,0);
+  tabovi();scrollTo(0,0);crtajObav();
   if(e==='prijava')crtajPrijavu();
   if(e==='dan'){sklopi();dan??=danas;crtajDan();ucitajMj(dan.slice(0,7))}
   if(e==='mj'){mj??=danas.slice(0,7);crtajMj();ucitajMj(mj)}
@@ -169,7 +169,9 @@ async function odjava(){
   slike={};nov=izv=izvR=izvDan=razgId=prof=null;nacrtPoruke={};$('rz-t').value='';odabrani=new Set();$('f-raz').value=$('f-kat').value='';$('f-kor').innerHTML='<option value="">Svi</option>';
   for(const x of['pr-sadrzaj','po-sadrzaj','rz-lista','rz-naslov','iz-dan-sadrzaj','n-gore','n-dolje','i-sadrzaj','i-ljudi','s-sadrzaj','e-sadrzaj','dani-lista','mj-sadrzaj'])$(x).innerHTML='';
   dani=null;javiMobitelu();
-  if(t)http('/auth/v1/logout?scope=local',{},t).catch(()=>{});
+  // Uređaj se prvo odjavi, da obavijesti ne stižu nakon odjave.
+  const u=S.uredaj;S.uredaj=null;obavZa=null;zapamti();
+  if(t)(u?http('/rest/v1/rpc/odjavi_uredaj',{p_token:u},t).catch(()=>{}):Promise.resolve()).then(()=>http('/auth/v1/logout?scope=local',{},t)).catch(()=>{});
 }
 // Mobitel sam navečer podsjeti radnika ako jučer nije upisan (radi samo u APK-u).
 function javiMobitelu(){if(window.Native&&Native.podsjetnik)Native.podsjetnik(!!(S.ja&&S.ja.aktivan&&S.ja.uloga==='radnik'),S.ja?(S.ja.upisano||[]).join(','):'')}
@@ -199,14 +201,14 @@ async function start(){
   if(!S.sesija)return pokazi('prijava');
   try{
     const j=await rpc('ja');if(!j)throw new Error('Račun ne postoji u bazi. Javi se administratoru.');
-    danas=j.danas;S.ja=j;if(S.zadnji)S.zadnji.ime=j.ime;zapamti();javiMobitelu();provjeriVerziju(j);
+    danas=j.danas;S.ja=j;if(S.zadnji)S.zadnji.ime=j.ime;zapamti();javiMobitelu();provjeriVerziju(j);prijaviUredaj();
   }catch(e){
     if(e instanceof Odjavljen||!S.ja){pokazi('prijava');return toast(e.message)}
     toast(e.message);
   }
   if(!S.ja.aktivan)return pokazi('ceka');
   dan=danas;mj=danas.slice(0,7);
-  pokazi(jeAdmin()?'novosti':'dan');ucitajSlike();posalji();
+  pokazi(jeAdmin()?'novosti':'dan');ucitajSlike();posalji();if(cekaCilj)otvoriCilj(cekaCilj);
 }
 
 /* ---------- radno vrijeme: početak, kraj i pauze u koracima od 15 minuta ---------- */
@@ -593,9 +595,10 @@ async function ucitajProfil(){
   if(id!==profilId||ekran!=='profil')return;
   const o=p.osoba,ja=o.id===S.ja.id,m=danas.slice(0,7),d=p.obracun.dani,t=p.obracun.troskovi,um=l=>l.filter(x=>x.datum.startsWith(m));
   const rad=cent(d),tr=cent(t),ispl=cent(p.isplate),dug=(Math.round(rad*100)+Math.round(tr*100)-Math.round(ispl*100))/100;
+  setTimeout(crtajObav);
   const blok=(n,a,b)=>`<h2>${n}</h2><div class="sum">${zbrojHtml(zbroji(a,b))}<div class="all"><span>Zarađeno</span><span>${eur(cent([...a,...b]))}</span></div></div>`;
   e.innerHTML=`<div class="pr-glava">${av(o.id,o.ime)}<div><h2>${esc(o.ime)}</h2><p class="dim">${o.email?esc(o.email)+'<br>':''}${stanjeOsobe(o)}</p></div></div>
-    <div class="gumbi">${jeAdmin()?`<button data-ime-uredi>Uredi ime</button>${o.obrisan?'':`<button data-slika>${slike[o.id]?'Promijeni sliku':'Dodaj sliku'}</button>`}${slike[o.id]?'<button data-bez-slike>Ukloni sliku</button>':''}<button data-dan-uredi="">Uredi dan</button><button data-tr-uredi="">Dodaj trošak</button>${ja||!o.aktivan?'':'<button data-pisi>Pošalji poruku</button>'}${ja||o.obrisan?'':'<button class="opasno" data-obrisi>Obriši korisnika</button>'}`:''}${ja?'<button data-lozinka>Promijeni lozinku</button><button data-odjava>Odjavi se</button>':''}</div>
+    <div class="gumbi">${jeAdmin()?`<button data-ime-uredi>Uredi ime</button>${o.obrisan?'':`<button data-slika>${slike[o.id]?'Promijeni sliku':'Dodaj sliku'}</button>`}${slike[o.id]?'<button data-bez-slike>Ukloni sliku</button>':''}<button data-dan-uredi="">Uredi dan</button><button data-tr-uredi="">Dodaj trošak</button>${ja||!o.aktivan?'':'<button data-pisi>Pošalji poruku</button>'}${ja||o.obrisan?'':'<button class="opasno" data-obrisi>Obriši korisnika</button>'}`:''}${ja?'<button data-lozinka>Promijeni lozinku</button><button data-odjava>Odjavi se</button>':''}</div>${ja?'<h2>Obavijesti</h2><div class="kart" id="pr-obav"></div>':''}
     <h2>Stanje</h2><div class="kart">${redIzn('Sati i dnevnice',rad)}${redIzn('Odobreni troškovi',tr)}${redIzn('Isplaćeno',ispl)}<div class="gl veliko"><span>${dug<0?'Preplaćeno':'Za isplatu'}</span><span>${eur(Math.abs(dug))}</span></div>${d.some(x=>x.bez_cijene)?'<p class="upoz">Za dio upisa nema cijene, pa stanje nije potpuno.</p>':''}</div>`
     +(p.zahtjevi.length||p.troskovi.length?`<h2>Čeka odobrenje</h2><div class="kart">${p.zahtjevi.map(z=>`<p>${datDan(z.datum)}: ${opis(z)}<br><span class="dim">Razlog: ${esc(z.razlog)}</span></p>`).join('')}${p.troskovi.map(trosakHtml).join('')}</div>`:'')
     +blok('Ovaj mjesec',um(d),um(t))+blok('Ukupno',d,t)
@@ -1009,7 +1012,7 @@ async function osvjezi(){
   try{
     const j=await rpc('ja');if(!j)return;
     const promjena=j.uloga!==S.ja.uloga||j.aktivan!==S.ja.aktivan,noviDan=j.danas!==danas,novoIme=j.ime!==S.ja.ime,novih=(j.neprocitano||0)-(S.ja.neprocitano||0);
-    S.ja=j;danas=j.danas;zapamti();javiMobitelu();provjeriVerziju(j);if(novoIme)zaglavlje();if(novih>0&&!['poruke','razgovor'].includes(ekran))toast('Imaš novu poruku.');if(novih)tabovi();
+    S.ja=j;danas=j.danas;zapamti();javiMobitelu();provjeriVerziju(j);prijaviUredaj();if(novoIme)zaglavlje();if(novih>0&&!['poruke','razgovor'].includes(ekran))toast('Imaš novu poruku.');if(novih)tabovi();
     if(promjena)return pokazi(!j.aktivan?'ceka':jeAdmin()?'novosti':'dan');
     if(!j.aktivan)return;
     if(noviDan&&ekran==='dan')crtajDan();

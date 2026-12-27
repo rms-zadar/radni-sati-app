@@ -105,7 +105,7 @@ function pokazi(e){
   $('ime').hidden=e==='prijava';zaglavlje();
   tabovi();scrollTo(0,0);
   if(e==='prijava')crtajPrijavu();
-  if(e==='dan'){$('nap-b').open=false;dan??=danas;crtajDan();ucitajMj(dan.slice(0,7))}
+  if(e==='dan'){sklopi();dan??=danas;crtajDan();ucitajMj(dan.slice(0,7))}
   if(e==='mj'){mj??=danas.slice(0,7);crtajMj();ucitajMj(mj)}
   if(e==='dani')ucitajDane();
   if(e==='profil')ucitajProfil();
@@ -371,9 +371,10 @@ $('p-dt').innerHTML='<option value="">Bez dnevnice</option>'+Object.entries(TRAJ
 $('p-dz').innerHTML=zemljeOpt();
 $('p-ob').innerHTML=OBROCI.map((n,i)=>`<option value="${i}">${n}</option>`).join('');
 $('p-dt').onchange=()=>{const dt=$('p-dt').value;mijenjaj({dt,dz:dt?zapis(dan).dz||'HR':'',...(dt?{}:{obroci:0})});polja()};
-$('p-ob').onchange=()=>mijenjaj({obroci:+$('p-ob').value});
-$('p-dz').onchange=()=>mijenjaj({dz:$('p-dz').value});
+$('p-ob').onchange=()=>{mijenjaj({obroci:+$('p-ob').value});polja()};
+$('p-dz').onchange=()=>{mijenjaj({dz:$('p-dz').value});polja()};
 $('nap').oninput=()=>{mijenjaj({napomena:$('nap').value});crtajNap()};
+const sklopi=()=>{for(const x of['nap-b','dn-b','d-troskovi'])$(x).open=false};
 // Sklopljen red pokazuje početak napomene, a otvoreno polje raste u visinu s tekstom.
 function crtajNap(){const n=$('nap');$('nap-k').textContent=n.value.trim().replace(/\s+/g,' ')||'dodaj';if($('nap-b').open){n.style.height='auto';n.style.height=n.scrollHeight+2+'px'}}
 $('nap-b').ontoggle=crtajNap;
@@ -383,6 +384,7 @@ function polja(){
   const z=zapis(dan);for(const[k]of KAT){$('p-'+k).textContent=z[k]?br(z[k])+' h':'--';$('p-'+k).classList.toggle('prazan',!z[k])}
   $('termini').innerHTML=terminiHtml(z,'dan');
   $('p-dt').value=z.dt;$('zemlja').hidden=$('obroci').hidden=!z.dt;$('p-ob').value=z.obroci||0;if(z.dz)$('p-dz').value=z.dz;
+  $('dn-k').textContent=z.dt?`${zemlja(z.dz)}, ${z.dt==='puna'?'više od 12 h':'8 do 12 h'}${z.obroci?', '+(z.obroci>1?'2 obroka':'1 obrok'):''}`:'nema';
 }
 function stanjeDana(){
   const n=nacrti()[dan],z=zahtjev(dan),u=uBazi(dan),k=trazi(dan),f=forma();let t;
@@ -402,6 +404,7 @@ const ST={ceka:'čeka odobrenje',odobren:'odobreno',odbijen:'odbijeno'};
 function troskoviDana(){
   const l=(mjPod(dan).troskovi||[]).filter(t=>t.datum===dan),f=!kasni(dan)||forma();
   $('resetiraj').hidden=!((uBazi(dan)||l.length)&&smijeReset(S.ja));$('d-troskovi').hidden=!f&&!l.length;$('dodaj-t').hidden=!f;
+  const vr=l.filter(t=>t.status!=='odbijen'),ce=vr.some(t=>t.status==='ceka');$('tr-k').textContent=vr.length?eur(cent(vr))+(ce?', čeka odobrenje':''):l.length?'odbijeno':'dodaj trošak';
   $('t-lista').innerHTML=l.map(t=>`<div class="kart"><div class="gl"><span>${esc(t.opis)}</span><span>${eur(t.iznos)}</span></div><p class="dim${t.status==='odbijen'?' upoz':''}">${ST[t.status]}</p>${f&&t.status==='ceka'?`<button class="link" data-povuci="${t.id}">Povuci</button>`:''}</div>`).join('');
 }
 function crtajDan(){
@@ -417,7 +420,7 @@ function crtajDan(){
   $('d-pregled').innerHTML=u?`<div class="kart">${KAT.map(([k,n])=>`<p class="gl"><span>${n}</span><span>${br(u[k])} h</span></p>`).join('')}${terminiHtml(u)}${u.napomena?`<p class="dim">${esc(u.napomena)}</p>`:''}<p class="gl"><span>Dnevnica</span><span>${u.dt?esc(zemlja(u.dz)):'nema'}</span></p>${u.dt?`<p class="dim">Izbivanje: ${TRAJ[u.dt].toLowerCase()}, osigurani obroci: ${u.obroci||0}</p>`:''}</div>`:'';
   stanjeDana();troskoviDana();
 }
-const naDan=k=>{const m=dan.slice(0,7);if(k!==dan){otkljucan=null;$('nap-b').open=false}dan=k;crtajDan();if(k.slice(0,7)!==m||!mojiMj[k.slice(0,7)])ucitajMj(k.slice(0,7))};
+const naDan=k=>{const m=dan.slice(0,7);if(k!==dan){otkljucan=null;sklopi()}dan=k;crtajDan();if(k.slice(0,7)!==m||!mojiMj[k.slice(0,7)])ucitajMj(k.slice(0,7))};
 $('d-prije').onclick=()=>naDan(pomak(dan,-1));
 $('d-poslije').onclick=()=>{if(dan<danas)naDan(pomak(dan,1))};
 $('d-danas').onclick=()=>naDan(danas);$('d-jucer').onclick=()=>naDan(pomak(danas,-1));

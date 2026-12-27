@@ -269,17 +269,21 @@ function crtaHtml(z){
   let osi='';for(let k=0;k<=h;k+=korak)osi+=`<span style="left:${p(od+k*4)}">${kvT(od+k*4)}</span>`;
   return`<div class="crta" role="img" aria-label="${l.map(x=>x.n+' od '+x.v.od+' do '+x.v.do).join(', ')}"><div class="tl-t">${trake}</div><div class="tl-o"><div>${osi}</div></div></div>`;
 }
-// Redovi termina. Gumbi nose oznaku radnje: vr_g_0 uredi, x_g_0 ukloni, x_g_s ukloni stare sate bez vremena.
+// Okviri sa zbrojem ujedno su gumbi za novi termin (skladište lijevo, gaža desno). Ispod su redovi termina. Gumbi nose oznaku radnje: vr_g_0 uredi, x_g_0 ukloni, x_g_s ukloni stare sate bez vremena.
 function terminiHtml(z,uredivo){
   const bez=KAT.filter(([k])=>+z[k]&&!popisT(z[k+'_vr']).length);
   const gumb=(t,kl,sad,opis='')=>`<button type="${uredivo==='dlg'?'submit':'button'}" formnovalidate class="${kl}" value="${t}" data-t="${t}"${opis?` aria-label="${opis}"`:''}>${sad}</button>`;
   const red=(k,ime,opis,h,t)=>`<div class="ter"><i class="tl-${k}"></i>${uredivo&&!t.endsWith('_s')?gumb('vr_'+t,'ter-t',`<b>${ime}</b><small>${opis}</small>`):`<div class="ter-t"><b>${ime}</b><small>${opis}</small></div>`}<span class="ter-h">${br(h)} h</span>${uredivo?gumb('x_'+t,'ter-x','✕','Ukloni: '+ime+' '+opis):''}</div>`;
-  return crtaHtml(z)+terminiDana(z).map(x=>red(x.k,x.n,x.v.od+' - '+x.v.do+(vrPauze(x.v)?'<br>'+vrPauze(x.v):''),x.r.sati,x.k+'_'+x.i)).join('')+bez.map(([k,n])=>red(k,n,'bez vremena',z[k],k+'_s')).join('')
-    +(uredivo?`<div class="dva ter-d">${KAT.map(([k,n])=>gumb('vr_'+k+'_-1','vrg','+ '+n)).join('')}</div>`:'');
+  const okviri=!uredivo?'':`<div class="zbrT">${[...KAT].reverse().map(([k,n])=>gumb('vr_'+k+'_-1','',`<span>${n}<i aria-hidden="true">+</i></span><b class="hs-${k}${+z[k]?'':' prazan'}"${uredivo==='dan'?` id="p-${k}"`:''}>${+z[k]?br(z[k])+' h':'--'}</b>`,`Dodaj termin: ${n}, ${+z[k]?'upisano '+br(z[k])+' h':'nije upisano'}`)).join('')}</div>`;
+  return okviri+crtaHtml(z)+terminiDana(z).map(x=>red(x.k,x.n,x.v.od+' - '+x.v.do+(vrPauze(x.v)?'<br>'+vrPauze(x.v):''),x.r.sati,x.k+'_'+x.i)).join('')+bez.map(([k,n])=>red(k,n,'bez vremena',z[k],k+'_s')).join('');
 }
 // Izvrši radnju s popisa nad danom z. Vraća promjene ili undefined ako je korisnik odustao.
 async function radnjaT(z,t,podnaslov){
   const[a,k,x]=t.split('_'),n=KAT.find(([q])=>q===k)[1],i=+x;
+  if(a==='x'){
+    const u=x==='s'?null:popisT(z[k+'_vr'])[i];
+    if(!await pitaj('Ukloniti termin?',`<p><b>${n}</b>${u?', '+u.od+' - '+u.do:', '+br(z[k])+' h'}</p>`,'Ukloni'))return;
+  }
   if(a==='x')return x==='s'?{[k]:0,[k+'_vr']:null}:sTerminom(z,k,i,null);
   const novi=i<0,stari=novi&&+z[k]&&!popisT(z[k+'_vr']).length,l=terminiDana(z);
   if(novi&&popisT(z[k+'_vr']).length>=20){toast('Najviše 20 termina po vrsti.');return}
@@ -362,7 +366,7 @@ async function ucitajMj(m){
   if(ekran==='mj'&&mj===m)crtajMj();
 }
 function mijenjaj(p){nacrti()[dan]={...zapis(dan),...p,salji:false};zapamti();stanjeDana()}
-$('polja').innerHTML=`<div class="zbrT">${KAT.map(([k,n])=>`<div>${n}<b class="hs-${k}" id="p-${k}"></b></div>`).join('')}</div><div id="termini"></div>`;
+$('polja').innerHTML='<div id="termini"></div>';
 $('termini').onclick=async e=>{
   const b=e.target.closest('[data-t]');if(!b)return;const d=dan,p=await radnjaT(zapis(d),b.dataset.t,DANI[izK(d).getDay()]+', '+dat(d));
   if(p&&d===dan){mijenjaj(p);polja()}
@@ -381,7 +385,7 @@ $('nap-b').ontoggle=crtajNap;
 $('nap-b').querySelector('summary').onclick=()=>{if(!$('nap-b').open)setTimeout(()=>$('nap').focus(),50)};
 $('razlog').oninput=()=>mijenjaj({razlog:$('razlog').value});
 function polja(){
-  const z=zapis(dan);for(const[k]of KAT){$('p-'+k).textContent=z[k]?br(z[k])+' h':'--';$('p-'+k).classList.toggle('prazan',!z[k])}
+  const z=zapis(dan);
   $('termini').innerHTML=terminiHtml(z,'dan');
   $('p-dt').value=z.dt;$('zemlja').hidden=$('obroci').hidden=!z.dt;$('p-ob').value=z.obroci||0;if(z.dz)$('p-dz').value=z.dz;
   $('dn-k').textContent=z.dt?`${zemlja(z.dz)}, ${z.dt==='puna'?'više od 12 h':'8 do 12 h'}${z.obroci?', '+(z.obroci>1?'2 obroka':'1 obrok'):''}`:'nema';
@@ -633,7 +637,7 @@ async function urediDan(id,k,dani){
   for(;;){
     // Gumbi za vrijeme zatvore ovaj prozor, otvore odabir vremena i vrate se ovamo s istim podacima.
     const c=pitaj('Uredi dan',`<label class="lab" for="q-d">Datum</label><input class="txt" id="q-d" name="d" type="date" max="${danas}" required><div id="q-ter"></div><label class="lab" for="q-n">Napomena</label><textarea class="txt" id="q-n" name="n" rows="2" maxlength="300"></textarea><label class="lab" for="q-dt">Dnevnica</label><select class="txt" id="q-dt" name="dt">${$('p-dt').innerHTML}</select><div id="q-dn"><label class="lab" for="q-dz">Zemlja</label><select class="txt" id="q-dz" name="dz">${zemljeOpt()}</select><label class="lab" for="q-ob">Osigurani obroci</label><select class="txt" id="q-ob" name="ob">${$('p-ob').innerHTML}</select></div><p class="dim">Ako sve ostaviš prazno, upis za taj dan se briše.</p>`);
-    const stavi=()=>{for(const x of['d','dt','dz','ob','n'])$('q-'+x).value=v[x];$('q-dn').hidden=!v.dt;$('q-ter').innerHTML=`<p class="gl ter-u"><span>Gaža ${v.g?br(v.g)+' h':'--'}</span><span>Skladište ${v.s?br(v.s)+' h':'--'}</span></p>`+terminiHtml(v,'dlg')};
+    const stavi=()=>{for(const x of['d','dt','dz','ob','n'])$('q-'+x).value=v[x];$('q-dn').hidden=!v.dt;$('q-ter').innerHTML=terminiHtml(v,'dlg')};
     stavi();$('q-dt').onchange=()=>$('q-dn').hidden=!$('q-dt').value;
     $('q-d').onchange=()=>{const k=$('q-d').value;if(k>='2020-01-01'){v=iz(k);stavi()}};
     const f=await c,ak=$('dlg').returnValue;if(!f&&!/^(vr|x)_/.test(ak))return false;

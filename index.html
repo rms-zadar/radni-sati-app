@@ -41,7 +41,12 @@ h1{font-size:18px;margin:0}
 .zbr{border-top:1px solid var(--line);margin-top:14px;padding-top:8px}
 .unos .vrg{min-height:46px}
 .zbrT{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin:4px 0 12px}
-.zbrT div{background:var(--card);border-radius:12px;padding:10px 14px}
+.zbrT button{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;text-align:left}
+.zbrT button:active{background:#354047}
+.zbrT span{display:flex;justify-content:space-between}
+.zbrT i{font-style:normal;font-size:22px;line-height:1;color:var(--dim)}
+dialog .zbrT{margin-top:16px}
+dialog .zbrT button{background:var(--bg)}
 .zbrT b{display:block;font-size:24px}
 .hs-g{color:var(--acc)}.hs-s{color:#7fb6d9}
 .zbrT .prazan{color:var(--dim)}
@@ -56,8 +61,6 @@ h1{font-size:18px;margin:0}
 button.ter-t small{text-decoration:underline;text-underline-offset:3px}
 .ter-h{font-size:18px;font-weight:700;white-space:nowrap}
 .ter-x{flex:none;width:44px;color:var(--dim)}
-.ter-d{margin:12px 0}
-.ter-u{display:flex;justify-content:space-between;font-weight:700;margin:14px 0 0}
 .stara-p{flex:1;padding:12px 4px}
 .pre{border:1px solid #ff9c80;border-radius:12px;padding:12px;margin:8px 0}
 .pre b{color:#ffb199}
@@ -72,6 +75,8 @@ button.ter-t small{text-decoration:underline;text-underline-offset:3px}
 .tl-o{margin:8px 0 0 80px;height:18px;font-size:12px;color:var(--dim)}
 .tl-o>div{position:relative}
 .tl-o span{position:absolute;transform:translateX(-50%)}
+.crta .tl-o span:first-child{transform:none}
+.crta .tl-o span:last-child:not(:first-child){transform:translateX(-100%)}
 .zbr .gl{display:flex;justify-content:space-between;gap:12px}
 textarea,.txt{width:100%;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
 .lab{display:block;margin:18px 0 6px;color:var(--dim)}

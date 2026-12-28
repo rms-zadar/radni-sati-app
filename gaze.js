@@ -88,15 +88,23 @@ function tekstGaza(id){
 
 /* popis za administratora */
 function crtajGaze(){
-  const l=[...gazePopis()].filter(g=>!g.s&&g.od>=pomak(danas,-90)).sort((a,b)=>a.od<b.od?-1:a.od>b.od?1:0),sad=l.filter(g=>g.do>=danas),prije=l.filter(g=>g.do<danas).reverse();
-  const red=g=>{const sp=gazePopis().filter(q=>q.s===g.id);return`<div class="kart gz${g.x?' nije':''}"><div class="gl"><span>${esc(g.n)}<br><span class="dim">${rasponG(g)}${g.nestala?', nema je više u kalendaru':g.x?', nije gaža':''}${g.rucna?', dodana ručno':''}${g.kal?', u kalendaru: '+esc(g.kal):''}</span></span></div>${sp.map(q=>`<p class="dim">+ ${esc(q.n)}, ${rasponG(q)} <button class="link" data-odvoji="${q.id}">Odvoji</button></p>`).join('')}<div class="dva-l"><button class="link" data-gzu="${g.id}">Uredi</button><button class="link" data-gzp="${g.id}">${g.x?'Ipak je gaža':'Nije gaža'}</button>${g.x?'':`<button class="link" data-gzs="${g.id}">Spoji</button>`}</div></div>`};
+  const svi=[...gazePopis()].filter(g=>!g.s&&g.od>=pomak(danas,-90)).sort((a,b)=>a.od<b.od?-1:a.od>b.od?1:0),l=svi.filter(g=>!g.nestala),nest=svi.filter(g=>g.nestala),sad=l.filter(g=>g.do>=danas),prije=l.filter(g=>g.do<danas).reverse();
+  const red=g=>{const sp=gazePopis().filter(q=>q.s===g.id);return`<div class="kart gz${g.x?' nije':''}"><div class="gl"><span>${esc(g.n)}<br><span class="dim">${rasponG(g)}${g.nestala?', obrisana iz kalendara':g.x?', nije gaža':''}${g.rucna?', dodana ručno':''}${g.kal?', u kalendaru: '+esc(g.kal):''}</span></span></div>${sp.map(q=>`<p class="dim">+ ${esc(q.n)}, ${rasponG(q)} <button class="link" data-odvoji="${q.id}">Odvoji</button></p>`).join('')}<div class="dva-l"><button class="link" data-gzu="${g.id}">Uredi</button><button class="link" data-gzp="${g.id}">${g.x?'Ipak je gaža':'Nije gaža'}</button>${g.x?'':`<button class="link" data-gzs="${g.id}">Spoji</button>`}</div></div>`};
   const v=S.gaze&&S.gaze.uspjelo;
   $('gz-stanje').textContent=(v?'Kalendar pročitan '+vrijeme(v)+'.':'Kalendar još nije pročitan.')+(S.gaze&&S.gaze.greska?' '+S.gaze.greska:'');
-  $('gz-lista').innerHTML=(l.length?'':'<p class="prazno">Još nema gaža.</p>')+(sad.length?'<h2>Danas i dalje</h2>'+sad.map(red).join(''):'')+(prije.length?'<h2>Prošle</h2>'+prije.map(red).join(''):'');
+  $('gz-lista').innerHTML=(l.length?'':'<p class="prazno">Još nema gaža.</p>')+(sad.length?'<h2>Danas i dalje</h2>'+sad.map(red).join(''):'')+(prije.length?'<h2>Prošle</h2>'+prije.map(red).join(''):'')
+    // Obrisane u kalendaru radnici ne vide; ostaju ovdje zbog već upisanih sati.
+    +(nest.length?`<details class="clan skup" id="gz-nest"><summary><b>Obrisane iz kalendara (${nest.length})</b></summary><p class="dim">Radnici ih više ne mogu odabrati. Naziv ostaje uz sate koji su na njih već upisani.</p>${nest.map(red).join('')}</details>`:'');
 }
 function otvoriGaze(){pokazi('gaze');crtajGaze();gazePromjena=()=>{if(ekran==='gaze')crtajGaze()};ucitajGaze(false)}
 $('i-gaze').onclick=otvoriGaze;$('gz-natrag').onclick=()=>pokazi('izv');
-$('gz-osvjezi').onclick=()=>{gazePromjena=()=>{if(ekran==='gaze')crtajGaze()};radi($('gz-osvjezi'),()=>ucitajGaze(true))};
+$('gz-osvjezi').onclick=()=>{gazePromjena=()=>{if(ekran==='gaze')crtajGaze()};radi($('gz-osvjezi'),async()=>{
+  // Kaže što se promijenilo, da se vidi da je kalendar stvarno pročitan.
+  if(gazeRad)await gazeRad;const m=()=>new Map(gazePopis().map(g=>[g.id,g])),a=m(),v=S.gaze&&S.gaze.uspjelo;await ucitajGaze(true);if(!S.gaze)return;
+  if(S.gaze.uspjelo===v)return toast(S.gaze.greska||'Kalendar je upravo pročitan. Pokušaj ponovno za pola minute.');
+  const b=m(),n=[...b.values()].filter(g=>!a.has(g.id)&&!g.nestala).length,o=[...b.values()].filter(g=>g.nestala&&a.has(g.id)&&!a.get(g.id).nestala).length,i=[...b.values()].filter(g=>{const p=a.get(g.id);return p&&!g.nestala&&(p.n!==g.n||p.od!==g.od||p.do!==g.do||p.nestala)}).length;
+  toast('Kalendar je osvježen: '+([n&&'novo '+n,i&&'promijenjeno '+i,o&&'obrisano '+o].filter(Boolean).join(', ')||'nema promjena')+'.');
+})};
 async function urediGazu(g){
   const id=g?g.id:noviId(),kal=g&&!g.rucna;let v=g?{n:g.n,od:g.od,do:g.do}:{n:'',od:danas,do:danas};
   for(;;){

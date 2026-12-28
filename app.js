@@ -891,32 +891,48 @@ const cijeneHtml=r=>vrste(r||zemljeOd(null).length?zemljeOd(r):['HR']).map(([k,z
 // Sve cijene odjednom. Sprema se samo promijenjeno. Vraća true ako je nešto spremljeno.
 async function urediCijene(r,ime){
   const kljucevi=new Set([...(r?zemljeOd(r):[]),...zemljeOd(null),'HR']),polje=(k,z)=>'c_'+k+z;
-  const prije={},upisi=()=>{for(const[k,z]of vrste([...kljucevi])){const t=trenutna(cijeneOd(r,k,z));prije[polje(k,z)]=t?(+t.iznos).toFixed(2).replace('.',','):''}};
-  upisi();let v={...prije,od:ek.cijene.some(c=>c.radnik===r)?danas:prviMj(danas)},spremljeno=false;
+  // Polja prikazuju cijene koje vrijede na odabrani datum. Ako opća tada još nije postojala, nudi se prva kasnija.
+  const naDan=(k,z,d)=>cijeneOd(r,k,z).find(c=>c.od<=d),prije={};
+  const upisi=d=>{for(const[k,z]of vrste([...kljucevi])){const t=naDan(k,z,d)||!r&&cijeneOd(r,k,z).filter(c=>c.od<=danas).pop();prije[polje(k,z)]=t?(+t.iznos).toFixed(2).replace('.',','):''}};
+  const od0=ek.cijene.some(c=>c.radnik===r)?danas:prviMj(danas);upisi(od0);let v={...prije,od:od0},spremljeno=false;
   const redak=([k,z,n,j])=>{const o=r&&trenutna(cijeneOd(null,k,z));return`<div class="unos"><label for="q-${polje(k,z)}">${esc(n)}<small>${j==='sat'?'po satu':'puna dnevnica'}${r?', opća: '+(o?eur(o.iznos):'nije upisana'):''}</small></label><input class="txt" id="q-${polje(k,z)}" name="${polje(k,z)}" inputmode="decimal" autocomplete="off" placeholder="${r?'opća':'nema'}" value="${esc(v[polje(k,z)]||'')}"></div>`};
   for(;;){
-    const cekam=pitaj(r?'Posebne cijene: '+ime:'Opće cijene',`<div id="q-cij">${vrste([...kljucevi]).map(redak).join('')}</div><label class="lab" for="q-nz">Dodaj zemlju za dnevnicu</label><select class="txt" id="q-nz"></select><label class="lab" for="q-od">Nove cijene vrijede od</label><input class="txt" id="q-od" name="od" type="date" value="${esc(v.od)}" required><p class="dim">Iznosi su u eurima. Dani prije tog datuma računaju se kao dosad. Za izbivanje od 8 do 12 sati računa se pola dnevnice.${r?' Prazno polje znači da vrijedi opća cijena.':''}</p>`,'Spremi sve');
+    const cekam=pitaj(r?'Posebne cijene: '+ime:'Opće cijene',`<div id="q-cij">${vrste([...kljucevi]).map(redak).join('')}</div><label class="lab" for="q-nz">Dodaj zemlju za dnevnicu</label><select class="txt" id="q-nz"></select><label class="lab" for="q-od">Nove cijene vrijede od</label><input class="txt" id="q-od" name="od" type="date" value="${esc(v.od)}" required><p class="dim">Iznosi su u eurima. Datum može biti i u prošlosti: dani od tog datuma ponovno se obračunaju, a raniji ostaju kao dosad. Za izbivanje od 8 do 12 sati računa se pola dnevnice.${r?' Prazno polje znači da vrijedi opća cijena.':''}</p>`,'Spremi sve');
     const popis=()=>{$('q-nz').innerHTML='<option value="">Odaberi zemlju</option>'+zemljeOpt();for(const o of[...$('q-nz').options])if(kljucevi.has(o.value))o.remove()};popis();
     $('q-nz').onchange=()=>{const z=$('q-nz').value;if(!z)return;kljucevi.add(z);prije[polje('d',z)]='';$('q-cij').insertAdjacentHTML('beforeend',redak(vrste([z])[2]));popis();$('q-'+polje('d',z)).focus()};
+    $('q-od').onchange=()=>{ // iznosi koje nisi mijenjao prate datum
+      const d=$('q-od').value,stari={...prije};if(d<'2000-01-01')return;upisi(d);
+      for(const k in prije){const e=$('q-'+k);if(e&&e.value.trim()===stari[k])e.value=prije[k]}
+    };
     const f=await cekam;if(!f)return spremljeno;v=f;
+    if(f.od<'2000-01-01'){toast('Datum nije ispravan.');continue}
     const novo=[],brisi=[];let gr='';
     for(const[k,z,n]of vrste([...kljucevi])){
       const t=(f[polje(k,z)]||'').trim(),p=prije[polje(k,z)];
       if(!t){if(p){if(r)brisi.push([n,cijeneOd(r,k,z)]);else gr=n+': opća cijena ne može biti prazna. Za brisanje koristi „Obriši” na popisu.'}continue}
       const i=novac(t);if(isNaN(i)){gr=n+': upiši iznos, npr. 12,50.';break}
-      if(!p||i!==novac(p))novo.push({k,z,n,i,kasnija:cijeneOd(r,k,z).filter(c=>c.od>f.od).pop()});
+      const sad=naDan(k,z,f.od);if(sad&&+sad.iznos===i)continue;
+      const l=cijeneOd(r,k,z).filter(c=>c.od>f.od).reverse(),isto=[];while(l.length&&+l[0].iznos===i)isto.push(l.shift());
+      const nova=!p||i!==novac(p);novo.push({k,z,n,i,isto,ima:!!(sad||isto.length||l.length),stare:nova?l.filter(c=>c.od<=danas):[],buduca:nova&&l.find(c=>c.od>danas)});
     }
     if(!gr&&!novo.length&&!brisi.length)gr='Ništa nije promijenjeno.';
     if(gr){toast(gr);continue}
-    const kas=novo.filter(x=>x.kasnija);
-    if((kas.length||brisi.length)&&!await pitaj('Provjeri prije spremanja',brisi.map(([n])=>`<p><b>${esc(n)}</b>: posebna cijena se briše. Svi dani, i raniji, računaju se po općoj cijeni.</p>`).join('')+kas.map(x=>`<p><b>${esc(x.n)}</b>: novi iznos vrijedi samo do ${dat(x.kasnija.od)}, jer od tada već postoji druga cijena.</p>`).join(''),'Spremi'))continue;
+    // Promjena unatrag mijenja već obračunatu zaradu, pa se uvijek potvrđuje. Kasnije cijene se zamjenjuju samo ako se to odabere.
+    const unatrag=f.od<danas&&novo.some(x=>x.ima),stare=novo.some(x=>x.stare.length);let zamijeni=false;
+    if(unatrag||brisi.length||novo.some(x=>x.buduca)){
+      const q=await pitaj('Provjeri prije spremanja',brisi.map(([n])=>`<p><b>${esc(n)}</b>: posebna cijena se briše. Svi dani, i raniji, računaju se po općoj cijeni.</p>`).join('')
+        +novo.map(x=>`<p><b>${esc(x.n)}</b>: ${eur(x.i)} od ${dat(f.od)}${x.stare.length?`<br><span class="dim">Sada vrijedi: ${x.stare.map(c=>eur(c.iznos)+' od '+dat(c.od)).join(', ')}</span>`:''}${x.buduca?`<br><span class="dim">Od ${dat(x.buduca.od)} ostaje već upisana cijena ${eur(x.buduca.iznos)}.</span>`:''}</p>`).join('')
+        +(stare?'<label class="lab" for="q-ras">Dokle vrijede novi iznosi?</label><select class="txt" id="q-ras" name="ras"><option value="sve">Do danas i dalje</option><option value="dio">Samo do sljedeće upisane cijene</option></select><p class="dim">„Do danas i dalje” briše kasnije cijene navedene iznad.</p>':'')
+        +(unatrag?`<p class="upoz">Zarada od ${dat(f.od)} ponovno će se obračunati${r?'':' svima koji nemaju posebnu cijenu'}. Upisane isplate se ne mijenjaju, ali iznos za isplatu hoće.</p>`:''),'Spremi');
+      if(!q)continue;zamijeni=q.ras==='sve';
+    }
     try{
-      for(const x of novo){await rpc('admin_cijena',{p_radnik:r,p_kategorija:x.k,p_zemlja:x.z,p_od:f.od,p_iznos:x.i});spremljeno=true}
+      for(const x of novo){await rpc('admin_cijena',{p_radnik:r,p_kategorija:x.k,p_zemlja:x.z,p_od:f.od,p_iznos:x.i});spremljeno=true;for(const c of[...x.isto,...(zamijeni?x.stare:[])])await rpc('admin_obrisi_cijenu',{p_id:c.id})}
       for(const[,l]of brisi)for(const c of l){await rpc('admin_obrisi_cijenu',{p_id:c.id});spremljeno=true}
       toast('Cijene su spremljene.');return true;
     }catch(e){ // ponovno spremanje istih iznosa ne radi štetu
       if(e instanceof Odjavljen)throw e;toast(e.message);
-      try{ek=await rpc('admin_ekipa');upisi()}catch(x){if(x instanceof Odjavljen)throw x}
+      try{ek=await rpc('admin_ekipa');upisi(f.od)}catch(x){if(x instanceof Odjavljen)throw x}
     }
   }
 }

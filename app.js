@@ -640,12 +640,12 @@ async function urediDan(id,k,dani){
   }
 }
 // Reset briše upis dana. Baza provjerava isto pravilo: drugom administratoru dan se ne može resetirati.
-const smijeReset=o=>jeAdmin()&&S.ja.verzija>=12&&!!o&&(o.id===S.ja.id||o.uloga!=='admin'||!!o.obrisan);
+const smijeReset=o=>jeAdmin()&&S.ja.verzija>=12&&!!o&&(o.id===S.ja.id||!!S.ja.glavni||o.uloga!=='admin'||!!o.obrisan);
 async function resetirajDan(o,k){
   // Svježi podaci, da se u potvrdi vidi baš sve što se briše (i troškovi koji čekaju ili su odbijeni).
   const p=await rpc('profil',{p_id:o.id}),ja=o.id===S.ja.id,u=p.obracun.dani.find(x=>x.datum===k),t=p.svi_troskovi.filter(x=>x.datum===k);
   if(!u&&!t.length){toast('Za taj dan nema upisa.');return true}
-  if(!await pitaj('Resetirati dan?',`<p><b>${esc(o.ime)}</b>, ${datDan(k)}</p><p>Briše se sve za taj dan:</p>${u?`<p>${esc(opis(u))}${u.napomena?'<br>Opis: '+esc(u.napomena):''}</p>`:''}${t.map(x=>`<p>Trošak: ${esc(x.opis)}, ${eur(x.iznos)} (${ST[x.status]})</p>`).join('')}${p.zahtjevi.some(z=>z.datum===k)?'<p>Zahtjev koji čeka odobrenje se odbija.</p>':''}<p class="upoz">Ovo se ne može poništiti.</p><p>${ja?'Dan zatim možeš upisati ponovno.':kasni(k)?'Radnik taj dan može ponovno upisati samo uz odobrenje, jer je rok prošao.':'Radnik zatim može ponovno upisati taj dan.'}</p>`,'Resetiraj sve'))return false;
+  if(!await pitaj('Resetirati dan?',`<p><b>${esc(o.ime)}</b>, ${datDan(k)}</p><p>Briše se sve za taj dan:</p>${u?`<p>${esc(opis(u))}${u.napomena?'<br>Opis: '+esc(u.napomena):''}</p>`:''}${t.map(x=>`<p>Trošak: ${esc(x.opis)}, ${eur(x.iznos)} (${ST[x.status]})</p>`).join('')}${p.zahtjevi.some(z=>z.datum===k)?'<p>Zahtjev koji čeka odobrenje se odbija.</p>':''}<p class="upoz">Ovo se ne može poništiti.</p><p>${ja?'Dan zatim možeš upisati ponovno.':o.uloga==='admin'?'Ta osoba zatim može ponovno upisati taj dan.':kasni(k)?'Radnik taj dan može ponovno upisati samo uz odobrenje, jer je rok prošao.':'Radnik zatim može ponovno upisati taj dan.'}</p>`,'Resetiraj sve'))return false;
   await rpc('admin_resetiraj_dan',{p_radnik:o.id,p_datum:k});
   if(ja){delete nacrti()[k];if(S.ja.upisano)S.ja.upisano=S.ja.upisano.filter(x=>x!==k);zapamti();javiMobitelu()}
   toast('Dan je resetiran.');return true;

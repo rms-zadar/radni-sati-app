@@ -348,7 +348,8 @@ const zahtjev=k=>(mjPod(k).zahtjevi||[]).filter(x=>x.datum===k).pop();
 const kasni=k=>k<pomak(danas,-1);
 let otkljucan=null; // zaključan dan za koji radnik upravo piše zahtjev; inače je samo za čitanje
 // Stariji dan ili dan koji je već spremljen mijenja se samo uz odobrenje.
-const trazi=k=>kasni(k)||!!uBazi(k);
+// Administrator neupisan dan upisuje izravno, bez obzira na rok, čim je poznato da u bazi još nema upisa.
+const trazi=k=>!!uBazi(k)||kasni(k)&&!(jeAdmin()&&mojiMj[k.slice(0,7)]);
 const forma=()=>!trazi(dan)||otkljucan===dan;
 const isto=(a,b)=>!!a&&!!b&&['g','s','obroci'].every(k=>(+a[k]||0)===(+b[k]||0))&&['dt','dz'].every(k=>(a[k]||'')===(b[k]||''))&&['g_vr','s_vr'].every(k=>vrKljuc(a[k])===vrKljuc(b[k]))&&(a.napomena||'').trim()===(b.napomena||'').trim();
 function zapis(k){
@@ -408,7 +409,7 @@ function stanjeDana(){
 }
 const ST={ceka:'čeka odobrenje',odobren:'odobreno',odbijen:'odbijeno'};
 function troskoviDana(){
-  const l=(mjPod(dan).troskovi||[]).filter(t=>t.datum===dan),f=!kasni(dan)||forma();
+  const l=(mjPod(dan).troskovi||[]).filter(t=>t.datum===dan),f=jeAdmin()||!kasni(dan)||forma();
   $('resetiraj').hidden=!((uBazi(dan)||l.length)&&smijeReset(S.ja));$('d-troskovi').hidden=!f&&!l.length;$('dodaj-t').hidden=!f;
   const vr=l.filter(t=>t.status!=='odbijen'),ce=vr.some(t=>t.status==='ceka');$('tr-k').textContent=vr.length?eur(cent(vr))+(ce?', čeka odobrenje':''):l.length?'odbijeno':'dodaj trošak';
   $('t-lista').innerHTML=l.map(t=>`<div class="kart"><div class="gl"><span>${esc(t.opis)}</span><span>${eur(t.iznos)}</span></div><p class="dim${t.status==='odbijen'?' upoz':''}">${ST[t.status]}</p>${f&&t.status==='ceka'?`<button class="link" data-povuci="${t.id}">Povuci</button>`:''}</div>`).join('');
@@ -460,7 +461,7 @@ $('spremi').onclick=async()=>{
   if(trazi(k)){if(!(n.razlog||'').trim()){toast('Navedi razlog.');return $('razlog').focus()}}
   else{
     if(!sati(n)&&!n.dt&&!n.napomena.trim())return toast('Upiši sate, dnevnicu ili napomenu.');
-    if(!await pitaj('Je li dan gotov?',`<p>${esc(opis(n))}</p><p>Poslije ga ne možeš mijenjati bez odobrenja administratora.</p>`,'Da, spremi'))return;
+    if(!await pitaj('Je li dan gotov?',`<p>${esc(opis(n))}</p><p>${jeAdmin()?'Poslije ga mijenjaš preko „Uredi dan”.':'Poslije ga ne možeš mijenjati bez odobrenja administratora.'}</p>`,'Da, spremi'))return;
     if(nacrti()[k]!==n)return;
   }
   n.salji=true;zapamti();stanjeDana();posalji(true);
@@ -468,10 +469,10 @@ $('spremi').onclick=async()=>{
 $('dodaj-t').onclick=()=>radi($('dodaj-t'),async()=>{
   const k=dan,id=noviId();let f={i:'',o:'',r:zapis(k).razlog||''};
   for(;;){ // kod greške se dijalog vraća s već upisanim podacima
-    f=await pitaj('Ostalo: trošak, '+dat(k),`<label class="lab" for="q-i">Iznos u eurima</label><input class="txt" id="q-i" name="i" inputmode="decimal" autocomplete="off" value="${esc(f.i)}" required><label class="lab" for="q-o">Opis</label><textarea class="txt" id="q-o" name="o" rows="3" maxlength="300" placeholder="Npr. cestarina Zagreb - Split, platio sam" required>${esc(f.o)}</textarea>${kasni(k)?`<label class="lab" for="q-r">Razlog kašnjenja</label><textarea class="txt" id="q-r" name="r" rows="2" maxlength="300" required>${esc(f.r)}</textarea>`:''}<p class="dim">Trošak mora odobriti administrator.</p>`,'Pošalji');
+    f=await pitaj('Ostalo: trošak, '+dat(k),`<label class="lab" for="q-i">Iznos u eurima</label><input class="txt" id="q-i" name="i" inputmode="decimal" autocomplete="off" value="${esc(f.i)}" required><label class="lab" for="q-o">Opis</label><textarea class="txt" id="q-o" name="o" rows="3" maxlength="300" placeholder="Npr. cestarina Zagreb - Split, platio sam" required>${esc(f.o)}</textarea>${kasni(k)&&!jeAdmin()?`<label class="lab" for="q-r">Razlog kašnjenja</label><textarea class="txt" id="q-r" name="r" rows="2" maxlength="300" required>${esc(f.r)}</textarea>`:''}<p class="dim">Trošak mora odobriti administrator.</p>`,'Pošalji');
     if(!f)return;const v=novac(f.i);
     if(!(v>0)){toast('Upiši iznos, npr. 12,50.');continue}
-    try{await rpc('dodaj_trosak',{p_id:id,p_datum:k,p_iznos:v,p_opis:f.o,p_razlog:f.r||''});break}
+    try{if(kasni(k)&&jeAdmin())await rpc('admin_trosak',{p_id:id,p_radnik:S.ja.id,p_datum:k,p_iznos:v,p_opis:f.o,p_status:'ceka'});else await rpc('dodaj_trosak',{p_id:id,p_datum:k,p_iznos:v,p_opis:f.o,p_razlog:f.r||''});break}
     catch(e){if(e instanceof Odjavljen)throw e;toast(e.message)}
   }
   toast('Trošak je poslan na odobrenje.');await ucitajMj(k.slice(0,7));
@@ -493,6 +494,10 @@ async function posalji(javi){
         if(naOdobrenje){
           if(!(n.razlog||'').trim()){n.salji=false;toast((kasni(k)?'Rok za '+dat(k)+' je prošao prije slanja.':dat(k)+' je već spremljen.')+' Navedi razlog i pošalji na odobrenje.');continue}
           await rpc('zatrazi_unos',{...a,p_razlog:n.razlog});
+        }else if(kasni(k)){ // samo administrator; svjež podatak iz baze čuva upis koji je u međuvremenu spremljen
+          const u=(await rpc('moji_sati',{p_od:k,p_do:k})).unosi[0];
+          if(u&&!isto(n,u))throw new Error(dat(k)+' je u međuvremenu već spremljen. Promijeni ga preko „Uredi dan”.');
+          if(!u)await rpc('admin_uredi_dan',{...a,p_radnik:S.ja.id});
         }else{
           await rpc('spremi_unos',a);const l=(S.ja.upisano||[]).filter(x=>x!==k);
           if(sati(n)||n.dt||n.napomena.trim())l.push(k);S.ja.upisano=l;javiMobitelu();

@@ -297,38 +297,76 @@ async function radnjaT(z,t,podnaslov,datum){
   if(sati(nz)>24){toast('Dan ima najviše 24 sata.');return}
   return p;
 }
+/* ---------- kotačići za vrijeme ---------- */
+// Dva stupca koja se vrte ukrug. promjena(tekst) se zove samo kad se vrijeme stvarno promijeni.
+function kotacici(promjena){
+  const V=48,dvo=n=>String(n).padStart(2,'0'),el=document.createElement('div');el.className='kot';let sad='';
+  const stupac=(ime,vr,puta,upis)=>{
+    const n=vr.length,sr=Math.floor(puta/2)*n,k=document.createElement('div');let iz=0,dodir=false,mjera=0,utipkano='',kad=0,cilj=null;
+    k.className='kot-s';k.tabIndex=0;k.setAttribute('role','spinbutton');k.setAttribute('aria-label',ime);
+    k.setAttribute('aria-valuemin',+vr[0]);k.setAttribute('aria-valuemax',+vr[n-1]);
+    k.innerHTML='<i></i>'+Array.from({length:n*puta},(_,j)=>`<span>${vr[j%n]}</span>`).join('')+'<i></i>';
+    const red=()=>Math.max(0,Math.min(n*puta-1,Math.round(k.scrollTop/V)));
+    const oznaci=()=>{const r=red(),b=k.querySelector('.je'),c=k.children[r+1];if(b!==c){if(b)b.className='';c.className='je'}k.setAttribute('aria-valuenow',+vr[r%n]);k.setAttribute('aria-valuetext',vr[r%n]);return r%n};
+    const stavi=j=>{cilj=null;k.scrollTop=(sr+j)*V;iz=j;oznaci()};
+    const idi=r=>{cilj=Math.max(0,Math.min(n*puta-1,r));k.scrollTo({top:cilj*V,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
+    let mir=0;const smiri=()=>{clearTimeout(mir);mir=setTimeout(()=>{if(dodir)return smiri();if(k.isConnected)stavi(red()%n)},160)}; // natrag u sredinu, da se može vrtjeti bez kraja
+    k.onscroll=()=>{const j=oznaci();if(j!==iz){iz=j;upis(vr[j])}smiri()};
+    k.addEventListener('touchstart',()=>{dodir=true;cilj=null},{passive:true});for(const d of['touchend','touchcancel'])k.addEventListener(d,()=>{dodir=false;smiri()},{passive:true});
+    k.addEventListener('wheel',e=>{e.preventDefault();mjera+=e.deltaMode?e.deltaY*40:e.deltaY;if(Math.abs(mjera)>=40){idi((cilj??red())+Math.sign(mjera));mjera=0}},{passive:false});
+    k.onclick=e=>{const j=[...k.children].indexOf(e.target)-1;if(e.target.tagName==='SPAN')idi(j)};
+    k.onkeydown=e=>{
+      const p={ArrowDown:1,ArrowUp:-1}[e.key];
+      if(p){e.preventDefault();return idi((cilj??red())+p)}
+      if(!/^\d$/.test(e.key))return;
+      e.preventDefault();utipkano=Date.now()-kad<1200?(utipkano+e.key).slice(-2):e.key;kad=Date.now(); // utipkani broj, npr. 1 pa 7
+      const j=vr.indexOf(utipkano.padStart(2,'0'));if(j>=0){stavi(j);upis(vr[j])}
+    };
+    return{k,stavi:t=>stavi(vr.indexOf(t)),V};
+  };
+  const nova=t=>{if(t!==sad){sad=t;promjena(t)}};
+  const h=stupac('Sat',Array.from({length:24},(_,i)=>dvo(i)),7,x=>nova(x+sad.slice(2))),m=stupac('Minute',['00','15','30','45'],31,x=>nova(sad.slice(0,3)+x));
+  const dt=document.createElement('b');dt.textContent=':';el.append(h.k,dt,m.k);
+  return{el,pokazi(t){sad=t;h.stavi(t.slice(0,2));m.stavi(t.slice(3))}};
+}
 // Vraća termin, null (ukloni) ili undefined (odustani). ostali su svi drugi termini istog dana.
 async function urediVrijeme(naziv,podnaslov,datumG,sad,ostali,odKad){
   const v=JSON.parse(JSON.stringify(sad||{od:odKad||'',do:'',p:[]}));
-  const opc=(l,s)=>l.map(([x,n])=>`<option value="${x}"${x===s?' selected':''}>${n}</option>`).join(''),dvo=n=>String(n).padStart(2,'0');
-  const sat=(t,ime)=>{const[h,m]=t?t.split(':'):['',''];return`<span class="sat"><select class="txt" data-h aria-label="${ime}, sat">${opc([['','--'],...Array.from({length:24},(_,i)=>[dvo(i),dvo(i)])],h)}</select><b>:</b><select class="txt" data-m aria-label="${ime}, minute">${opc([['','--'],...['00','15','30','45'].map(x=>[x,x])],m)}</select></span>`};
-  const c=pitaj(naziv,`<p class="dim">${esc(podnaslov)}</p><div class="dva"><div><span class="lab">Početak</span><div id="q-od">${sat(v.od,'Početak')}</div></div><div><span class="lab">Kraj</span><div id="q-do">${sat(v.do,'Kraj')}</div></div></div><p class="dim" id="q-sutra"></p>${datumG===null?'':gazaPolje(datumG,v.gaza)}<span class="lab">Pauze</span><div id="q-p"></div><div class="gumbi"><button type="button" id="q-p1">+ Dodaj pauzu</button></div><div class="zbr"><div class="gl tanko"><span>Od početka do kraja</span><span id="q-uk"></span></div><div class="gl tanko"><span>Pauze</span><span id="q-pa"></span></div><div class="gl veliko"><span>Radni sati</span><span id="q-ra" aria-live="polite"></span></div></div><p class="upoz" id="q-gr" role="alert"></p><div id="q-pre" role="alert"></div>${sad?'<button class="link" value="ukloni" formnovalidate>Ukloni ovaj termin</button>':''}`,'Potvrdi');
-  // Kad se odabere sat, minute same postanu 00. Crtice znače da vrijeme nije upisano.
-  const cit=e=>{const h=e.querySelector('[data-h]').value,m=e.querySelector('[data-m]');if(!h)m.value='';else if(!m.value)m.value='00';return h?h+':'+m.value:''};
-const greska=()=>racunVr(v);
+  const polje=(t,ime,a)=>`<button type="button" class="vp" ${a} aria-expanded="false"><small>${ime}</small><b>${t||'--:--'}</b></button>`;
+  const c=pitaj(naziv,`<p class="dim">${esc(podnaslov)}</p><div class="dva" id="q-rad">${polje(v.od,'Početak','id="q-od"')}${polje(v.do,'Kraj','id="q-do"')}</div><p class="dim" id="q-sutra"></p>${datumG===null?'':gazaPolje(datumG,v.gaza)}<span class="lab">Pauze</span><div id="q-p"></div><div class="gumbi"><button type="button" id="q-p1">+ Dodaj pauzu</button></div><div class="zbr"><div class="gl tanko"><span>Od početka do kraja</span><span id="q-uk"></span></div><div class="gl tanko"><span>Pauze</span><span id="q-pa"></span></div><div class="gl veliko"><span>Radni sati</span><span id="q-ra" aria-live="polite"></span></div></div><p class="upoz" id="q-gr" role="alert"></p><div id="q-pre" role="alert"></div>${sad?'<button class="link" value="ukloni" formnovalidate>Ukloni ovaj termin</button>':''}`,'Potvrdi');
+  const greska=()=>racunVr(v);
   const zbroj=pokazi=>{
     const r=greska(),ok=!r.e;$('q-uk').textContent=r.ukupno?br(r.ukupno)+' h':'';$('q-pa').textContent=ok?(r.pauza?trajanje(r.pauza):'nema'):'';$('q-ra').textContent=ok?br(r.sati)+' h':'';
     $('q-sutra').textContent=r.sutra?'Kraj je sljedeći dan. Svi sati vode se pod ovaj dan.':'';$('q-gr').textContent=pokazi?r.e||'':'';$('q-pre').innerHTML='';return ok;
   };
-  // Pauza nudi samo vremena između početka i kraja rada.
   const pauze=()=>{
-    const r=racunVr({...v,p:[]}),ima=!r.e,t=q=>dvo(Math.floor(q%96/4))+':'+dvo(q%4*15),niz=(a,b)=>ima?Array.from({length:Math.max(0,b-a+1)},(_,i)=>[t(a+i),t(a+i)]):[];
-    for(const x of v.p){
-      if('min'in x)continue;
-      if(!niz(r.a,r.b-1).some(([q])=>q===x.od))x.od='';
-      if(!niz(r.a+1,r.b).some(([q])=>q===x.do))x.do='';
-    }
-    $('q-p').innerHTML=v.p.map((x,i)=>{
-      let c=uKv(x.od);if(c<r.a)c+=96;const od=isNaN(c)?r.a:c;
-      if(x.do&&!niz(od+1,r.b).some(([q])=>q===x.do))x.do='';
-      return`<div class="pz" data-i="${i}">${'min'in x?`<span class="stara-p">${trajanje(x.min)}</span>`:`<select class="txt" data-od aria-label="Pauza, početak">${opc([['','Od'],...niz(r.a,r.b-1)],x.od)}</select><span>-</span><select class="txt" data-do aria-label="Pauza, kraj">${opc([['','Do'],...niz(od+1,r.b)],x.do)}</select>`}<button type="button" data-x aria-label="Ukloni pauzu">✕</button></div>`}).join('')||'<p class="dim">Bez pauze</p>';
+    sakrij();$('q-p').innerHTML=v.p.map((x,i)=>`<div class="pz" data-i="${i}">${'min'in x?`<span class="stara-p">${trajanje(x.min)}</span>`:polje(x.od,'Pauza od','data-od')+polje(x.do,'Pauza do','data-do')}<button type="button" data-x aria-label="Ukloni pauzu">✕</button></div>`).join('')||'<p class="dim">Bez pauze</p>';
+  };
+  // Kotačići se otvaraju ispod polja koje je dodirnuto. Dok polje nije dodirnuto, u njemu su crtice i ništa se ne upisuje.
+  let gumb=null,o=null,p='';
+  const kot=kotacici(t=>{o[p]=t;gumb.lastElementChild.textContent=t;zbroj(!!v.od&&!!v.do&&v.p.every(x=>'min'in x||x.od&&x.do))});
+  const sakrij=()=>{if(gumb)gumb.setAttribute('aria-expanded','false');gumb=null;kot.el.remove()};
+  const otvori=(b,ob,pol,pocetno)=>{
+    if(gumb===b)return sakrij();
+    sakrij();gumb=b;o=ob;p=pol;b.setAttribute('aria-expanded','true');b.parentNode.after(kot.el);
+    if(!o[p]){o[p]=pocetno;b.lastElementChild.textContent=pocetno;zbroj(!!v.od&&!!v.do&&v.p.every(x=>'min'in x||x.od&&x.do))}
+    kot.pokazi(o[p]);kot.el.scrollIntoView({block:'nearest'});
   };
   pauze();zbroj(false);if(datumG!==null)gazaVezi(datumG,v);
-  $('q-od').onchange=()=>{v.od=cit($('q-od'));pauze();zbroj(!!v.do)};$('q-do').onchange=()=>{v.do=cit($('q-do'));pauze();zbroj(!!v.od)};
-  $('q-p').onchange=e=>{const r=e.target.closest('.pz'),x=v.p[r.dataset.i];{x.od=r.querySelector('[data-od]').value;x.do=r.querySelector('[data-do]').value;if('od'in e.target.dataset){pauze();$('q-p').children[r.dataset.i].querySelector('[data-do]').focus()}}zbroj(x.od&&x.do)};
-  $('q-p').onclick=e=>{const b=e.target.closest('[data-x]');if(b){v.p.splice(b.closest('.pz').dataset.i,1);pauze();zbroj(false)}};
-  const dodaj=x=>{if(v.p.length>9)return $('q-gr').textContent='Najviše 10 pauza po upisu.';v.p.push(x);pauze();zbroj(false);$('q-p').lastElementChild.querySelector('select').focus()};
-  $('q-p1').onclick=()=>{if(racunVr({...v,p:[]}).e)return $('q-gr').textContent='Prvo odaberi početak i kraj rada.';dodaj({od:'',do:''})};
+  $('q-od').onclick=e=>otvori(e.currentTarget,v,'od',v.do?kvT(uKv(v.do)+92):'08:00');
+  $('q-do').onclick=e=>otvori(e.currentTarget,v,'do',v.od?kvT(uKv(v.od)+4):'16:00');
+  const pauzaOd=(r,x)=>{const q=racunVr({...v,p:[]});otvori(r.querySelector('[data-od]'),x,'od',q.e?'12:00':kvT(q.b-q.a<8?q.a+1:Math.round((q.a+q.b)/8)*4))};
+  $('q-p').onclick=e=>{
+    const r=e.target.closest('.pz');if(!r)return;const x=v.p[r.dataset.i];
+    if(e.target.closest('[data-x]')){v.p.splice(r.dataset.i,1);pauze();zbroj(false)}
+    else if(e.target.closest('[data-od]'))pauzaOd(r,x);
+    else if(e.target.closest('[data-do]'))otvori(r.querySelector('[data-do]'),x,'do',x.od?kvT(uKv(x.od)+2):'12:30');
+  };
+  $('q-p1').onclick=()=>{
+    if(racunVr({...v,p:[]}).e)return $('q-gr').textContent='Prvo odaberi početak i kraj rada.';
+    if(v.p.length>9)return $('q-gr').textContent='Najviše 10 pauza po upisu.';
+    const x={od:'',do:''};v.p.push(x);pauze();pauzaOd($('q-p').lastElementChild,x);
+  };
   const prazno=()=>!v.od&&!v.do&&!v.p.length&&!v.gaza;
   $('dlg-f').querySelector('.da').onclick=e=>{
     if(prazno())return; // same crtice: ništa se ne upisuje

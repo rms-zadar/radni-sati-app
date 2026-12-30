@@ -298,21 +298,27 @@ async function radnjaT(z,t,podnaslov,datum){
   return p;
 }
 /* ---------- kotačići za vrijeme ---------- */
-// Dva stupca koja se vrte ukrug. promjena(tekst) se zove samo kad se vrijeme stvarno promijeni.
+// Ponuđene minute. Stari termin koji počinje u 15 ili 45 i dalje se prikaže i može urediti.
+let MINUTE=['00','30'];
+// Dva stupca koja se vrte ukrug. Dok se vrte sati, vrte se i minute: jedan sat je puni krug minuta, pa odabrane minute ostaju iste. promjena(tekst) se zove samo kad se vrijeme stvarno promijeni.
 function kotacici(promjena){
-  const V=48,dvo=n=>String(n).padStart(2,'0'),el=document.createElement('div');el.className='kot';let sad='';
-  const stupac=(ime,vr,puta,upis)=>{
-    const n=vr.length,sr=Math.floor(puta/2)*n,k=document.createElement('div');let iz=0,dodir=false,mjera=0,utipkano='',kad=0,cilj=null;
+  const V=40,dvo=n=>String(n).padStart(2,'0'),el=document.createElement('div');el.className='kot';let sad='';
+  const stupac=(ime,upis,vrti,mirno)=>{
+    const k=document.createElement('div');let vr=[],n=1,puta=1,sr=0,vodjen=false,iz=0,dodir=false,mjera=0,utipkano='',kad=0,cilj=null;
     k.className='kot-s';k.tabIndex=0;k.setAttribute('role','spinbutton');k.setAttribute('aria-label',ime);
-    k.setAttribute('aria-valuemin',+vr[0]);k.setAttribute('aria-valuemax',+vr[n-1]);
-    k.innerHTML='<i></i>'+Array.from({length:n*puta},(_,j)=>`<span>${vr[j%n]}</span>`).join('')+'<i></i>';
+    const popuni=l=>{
+      if(l.join()===vr.join())return;
+      vr=l;n=l.length;puta=Math.ceil(168/n)|1;sr=Math.floor(puta/2)*n;
+      k.setAttribute('aria-valuemin',+vr[0]);k.setAttribute('aria-valuemax',+vr[n-1]);
+      k.innerHTML='<i></i>'+Array.from({length:n*puta},(_,j)=>`<span>${vr[j%n]}</span>`).join('')+'<i></i>';
+    };
     const red=()=>Math.max(0,Math.min(n*puta-1,Math.round(k.scrollTop/V)));
     const oznaci=()=>{const r=red(),b=k.querySelector('.je'),c=k.children[r+1];if(b!==c){if(b)b.className='';c.className='je'}k.setAttribute('aria-valuenow',+vr[r%n]);k.setAttribute('aria-valuetext',vr[r%n]);return r%n};
     const stavi=j=>{cilj=null;k.scrollTop=(sr+j)*V;iz=j;oznaci()};
-    const idi=r=>{cilj=Math.max(0,Math.min(n*puta-1,r));k.scrollTo({top:cilj*V,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
-    let mir=0;const smiri=()=>{clearTimeout(mir);mir=setTimeout(()=>{if(dodir)return smiri();if(k.isConnected)stavi(red()%n)},160)}; // natrag u sredinu, da se može vrtjeti bez kraja
-    k.onscroll=()=>{const j=oznaci();if(j!==iz){iz=j;upis(vr[j])}smiri()};
-    k.addEventListener('touchstart',()=>{dodir=true;cilj=null},{passive:true});for(const d of['touchend','touchcancel'])k.addEventListener(d,()=>{dodir=false;smiri()},{passive:true});
+    const idi=r=>{pusti();cilj=Math.max(0,Math.min(n*puta-1,r));k.scrollTo({top:cilj*V,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})};
+    let mir=0;const smiri=()=>{clearTimeout(mir);mir=setTimeout(()=>{if(dodir)return smiri();if(!k.isConnected)return;stavi(red()%n);if(mirno)mirno()},160)}; // natrag u sredinu, da se može vrtjeti bez kraja
+    k.onscroll=()=>{const j=oznaci();if(vodjen)return;if(vrti)vrti(k.scrollTop/V%1);if(j!==iz){iz=j;upis(vr[j])}smiri()};
+    k.addEventListener('touchstart',()=>{if(vodjen)pusti();dodir=true;cilj=null},{passive:true});for(const d of['touchend','touchcancel'])k.addEventListener(d,()=>{dodir=false;smiri()},{passive:true});
     k.addEventListener('wheel',e=>{e.preventDefault();mjera+=e.deltaMode?e.deltaY*40:e.deltaY;if(Math.abs(mjera)>=40){idi((cilj??red())+Math.sign(mjera));mjera=0}},{passive:false});
     k.onclick=e=>{const j=[...k.children].indexOf(e.target)-1;if(e.target.tagName==='SPAN')idi(j)};
     k.onkeydown=e=>{
@@ -320,14 +326,18 @@ function kotacici(promjena){
       if(p){e.preventDefault();return idi((cilj??red())+p)}
       if(!/^\d$/.test(e.key))return;
       e.preventDefault();utipkano=Date.now()-kad<1200?(utipkano+e.key).slice(-2):e.key;kad=Date.now(); // utipkani broj, npr. 1 pa 7
-      const j=vr.indexOf(utipkano.padStart(2,'0'));if(j>=0){stavi(j);upis(vr[j])}
+      const j=vr.indexOf(utipkano.padStart(2,'0'));if(j>=0){pusti();stavi(j);upis(vr[j])}
     };
-    return{k,stavi:t=>stavi(vr.indexOf(t)),V};
+    // Vođenje iz drugog stupca: dio kruga od 0 do 1, bez mijenjanja odabrane vrijednosti.
+    const vodi=d=>{if(dodir)return;clearTimeout(mir);vodjen=true;k.style.scrollSnapType='none';k.scrollTop=(sr+iz+d*n)*V};
+    const pusti=()=>{if(!vodjen)return;stavi(iz);k.style.scrollSnapType='';vodjen=false};
+    return{k,vodi,pusti,stavi:(t,l)=>{vodjen=false;k.style.scrollSnapType='';popuni(l);stavi(vr.indexOf(t))}};
   };
   const nova=t=>{if(t!==sad){sad=t;promjena(t)}};
-  const h=stupac('Sat',Array.from({length:24},(_,i)=>dvo(i)),7,x=>nova(x+sad.slice(2))),m=stupac('Minute',['00','15','30','45'],31,x=>nova(sad.slice(0,3)+x));
+  const tiho=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const m=stupac('Minute',x=>nova(sad.slice(0,3)+x)),h=stupac('Sat',x=>nova(x+sad.slice(2)),d=>{if(d<.03||d>.97)m.pusti();else if(!tiho)m.vodi(d)},()=>m.pusti()),sati24=Array.from({length:24},(_,i)=>dvo(i));
   const dt=document.createElement('b');dt.textContent=':';el.append(h.k,dt,m.k);
-  return{el,pokazi(t){sad=t;h.stavi(t.slice(0,2));m.stavi(t.slice(3))}};
+  return{el,pokazi(t){sad=t;const x=t.slice(3);h.stavi(t.slice(0,2),sati24);m.stavi(x,MINUTE.includes(x)?MINUTE:['00','15','30','45'])}};
 }
 // Vraća termin, null (ukloni) ili undefined (odustani). ostali su svi drugi termini istog dana.
 async function urediVrijeme(naziv,podnaslov,datumG,sad,ostali,odKad){
@@ -355,7 +365,7 @@ async function urediVrijeme(naziv,podnaslov,datumG,sad,ostali,odKad){
   pauze();zbroj(false);if(datumG!==null)gazaVezi(datumG,v);
   $('q-od').onclick=e=>otvori(e.currentTarget,v,'od',v.do?kvT(uKv(v.do)+92):'08:00');
   $('q-do').onclick=e=>otvori(e.currentTarget,v,'do',v.od?kvT(uKv(v.od)+4):'16:00');
-  const pauzaOd=(r,x)=>{const q=racunVr({...v,p:[]});otvori(r.querySelector('[data-od]'),x,'od',q.e?'12:00':kvT(q.b-q.a<8?q.a+1:Math.round((q.a+q.b)/8)*4))};
+  const pauzaOd=(r,x)=>{const q=racunVr({...v,p:[]});otvori(r.querySelector('[data-od]'),x,'od',q.e?'12:00':kvT(q.b-q.a<8?q.a+2:Math.round((q.a+q.b)/8)*4))};
   $('q-p').onclick=e=>{
     const r=e.target.closest('.pz');if(!r)return;const x=v.p[r.dataset.i];
     if(e.target.closest('[data-x]')){v.p.splice(r.dataset.i,1);pauze();zbroj(false)}
